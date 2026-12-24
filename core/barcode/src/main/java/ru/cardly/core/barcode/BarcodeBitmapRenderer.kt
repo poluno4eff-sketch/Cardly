@@ -12,20 +12,34 @@ import ru.cardly.core.model.BarcodeFormat
  * например, буквы в EAN-13 или неверное число цифр.
  */
 fun canEncodeBarcode(value: String, format: BarcodeFormat): Boolean {
-    if (value.isBlank()) return false
-    if (format == BarcodeFormat.UNKNOWN) return false
-    return runCatching {
-        MultiFormatWriter().encode(
-            value,
-            format.toZxing(),
-            256,
-            256,
-            mapOf(EncodeHintType.MARGIN to 0),
-        )
-    }.isSuccess
+    return runCatching { encodeMatrix(value, format, 1, 1, 1) }.isSuccess
+}
+
+// ZXing может дополнить укороченный EAN контрольной цифрой либо увеличить размер матрицы.
+// Номер на экране должен совпадать с кодом, а все штрихи должны попасть в результат.
+internal fun encodeMatrix(value: String, format: BarcodeFormat, width: Int, height: Int, margin: Int): com.google.zxing.common.BitMatrix {
+    require(value.isNotBlank() && value.length <= 4096)
+    when (format) {
+        BarcodeFormat.EAN_13 -> require(value.length == 13)
+        BarcodeFormat.EAN_8, BarcodeFormat.UPC_E -> require(value.length == 8)
+        BarcodeFormat.UPC_A -> require(value.length == 12)
+        BarcodeFormat.UNKNOWN -> error("Unknown format")
+        else -> Unit
+    }
+    val matrix = MultiFormatWriter().encode(
+        value, format.toZxing(), width, height,
+        mapOf(EncodeHintType.MARGIN to margin, EncodeHintType.CHARACTER_SET to "UTF-8"),
+    )
+    require(matrix.width <= 4096 && matrix.height <= 4096 && matrix.width.toLong() * matrix.height <= 4_194_304)
+    return matrix
 }
 
 object BarcodeBitmapRenderer {
+    /**
+     * Рендерит код. Если естественная минимальная ширина матрицы ZXing для плотных
+     * 1D/PDF417-кодов превышает запрошенный [width], возвращает точную неискажённую
+     * матрицу (без выброса исключения) — UI масштабирует её с `ContentScale.Fit` и `FilterQuality.None`.
+     */
     fun render(
         value: String,
         format: BarcodeFormat,
@@ -33,28 +47,28 @@ object BarcodeBitmapRenderer {
         height: Int = if (format.isSquare()) 1400 else 620,
         margin: Int = 1,
     ): Bitmap {
-        require(value.isNotBlank()) { "Barcode value must not be blank" }
-
-        val matrix = MultiFormatWriter().encode(
-            value,
-            format.toZxing(),
-            width,
-            height,
-            mapOf(
-                EncodeHintType.MARGIN to margin,
-                EncodeHintType.CHARACTER_SET to "UTF-8",
-            ),
-        )
-
-        val pixels = IntArray(width * height)
+        val safeWidth = width.coerceAtLeast(1)
+        val safeHeight = height.coerceAtLeast(1)
+        val matrix = encodeMatrix(value, format, safeWidth, safeHeight, margin)
+        val pixels = IntArray(matrix.width * matrix.height)
         var offset = 0
-        for (y in 0 until height) {
-            for (x in 0 until width) {
+        for (y in 0 until matrix.height) {
+            for (x in 0 until matrix.width) {
                 pixels[offset++] = if (matrix[x, y]) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
             }
         }
 
-        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        return Bitmap.createBitmap(pixels, matrix.width, matrix.height, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * Рекомендуемое соотношение сторон контейнера для отображения [format]
+     * без искажения и обрезки полос.
+     */
+    fun recommendedAspectRatio(format: BarcodeFormat): Float = when {
+        format.isSquare() -> 1f
+        format == BarcodeFormat.PDF_417 -> 2.5f
+        else -> 2.2f
     }
 }
 
@@ -80,7 +94,7 @@ private fun BarcodeFormat.toZxing(): ZxingBarcodeFormat = when (this) {
     BarcodeFormat.DATA_MATRIX -> ZxingBarcodeFormat.DATA_MATRIX
     BarcodeFormat.PDF_417 -> ZxingBarcodeFormat.PDF_417
     BarcodeFormat.AZTEC -> ZxingBarcodeFormat.AZTEC
-    BarcodeFormat.UNKNOWN -> ZxingBarcodeFormat.CODE_128
+    BarcodeFormat.UNKNOWN -> error("Unknown format")
 }
 
 /**

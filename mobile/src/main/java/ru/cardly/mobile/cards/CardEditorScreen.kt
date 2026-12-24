@@ -18,33 +18,38 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.ImageSearch
-import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import java.io.File
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,8 +79,7 @@ import ru.cardly.mobile.scan.decodeBarcode
 import ru.cardly.mobile.scan.rememberBarcodeScanner
 import ru.cardly.mobile.scan.rememberDocumentScanner
 import ru.cardly.mobile.scan.rememberImagePicker
-import ru.cardly.mobile.ui.photoFrame
-import ru.cardly.mobile.ui.safeTopPadding
+import ru.cardly.mobile.scan.rememberPhotoPicker
 import ru.cardly.mobile.ui.Brand
 import ru.cardly.mobile.ui.CardlyField
 import ru.cardly.mobile.ui.CardlyMenu
@@ -84,14 +88,17 @@ import ru.cardly.mobile.ui.GradientPill
 import ru.cardly.mobile.ui.MenuRow
 import ru.cardly.mobile.ui.Panel
 import ru.cardly.mobile.ui.PanelDivider
+import ru.cardly.mobile.ui.PanelRow
 import ru.cardly.mobile.ui.PanelSwitch
+import ru.cardly.mobile.ui.photoFrame
+import ru.cardly.mobile.ui.safeTopPadding
 
 /** Черновик карты для редактора. [stagedImage] — новое фото, ещё не сохранённое. */
 data class CardDraft(
     val source: Card? = null,
     val name: String = source?.name.orEmpty(),
     val number: String = source?.barcodeValue.orEmpty(),
-    val format: BarcodeFormat? = source?.barcodeFormat?.takeIf { it != BarcodeFormat.UNKNOWN },
+    val format: BarcodeFormat? = source?.barcodeFormat,
     val note: String = source?.note.orEmpty(),
     val favorite: Boolean = source?.favorite ?: false,
     val showName: Boolean = source?.showName ?: true,
@@ -101,50 +108,143 @@ data class CardDraft(
     val removeBack: Boolean = false,
 )
 
+private val selectableFormats = listOf(
+    BarcodeFormat.CODE_128,
+    BarcodeFormat.EAN_13,
+    BarcodeFormat.EAN_8,
+    BarcodeFormat.QR_CODE,
+    BarcodeFormat.PDF_417,
+    BarcodeFormat.AZTEC,
+    BarcodeFormat.DATA_MATRIX,
+    BarcodeFormat.CODE_39,
+    BarcodeFormat.CODE_93,
+    BarcodeFormat.UPC_A,
+    BarcodeFormat.UPC_E,
+    BarcodeFormat.ITF,
+    BarcodeFormat.CODABAR,
+)
+
 fun formatTitle(format: BarcodeFormat): String = when (format) {
     BarcodeFormat.CODE_128 -> "Code 128"; BarcodeFormat.CODE_39 -> "Code 39"; BarcodeFormat.CODE_93 -> "Code 93"
     BarcodeFormat.CODABAR -> "Codabar"; BarcodeFormat.EAN_13 -> "EAN-13"; BarcodeFormat.EAN_8 -> "EAN-8"
     BarcodeFormat.ITF -> "ITF"; BarcodeFormat.UPC_A -> "UPC-A"; BarcodeFormat.UPC_E -> "UPC-E"
     BarcodeFormat.QR_CODE -> "QR-код"; BarcodeFormat.DATA_MATRIX -> "Data Matrix"; BarcodeFormat.PDF_417 -> "PDF417"
-    BarcodeFormat.AZTEC -> "Aztec"; BarcodeFormat.UNKNOWN -> "Авто"
+    BarcodeFormat.AZTEC -> "Aztec"; BarcodeFormat.UNKNOWN -> "неизвестный формат"
 }
 
 /**
- * Редактор карты. Главное — фото, название и номер. Тип штрихкода определяется
- * автоматически (по сканеру или по номеру) и пользователю не показывается.
+ * Редактор карты. Поддерживает сохранение черновика при process death, выбор формата кода,
+ * scrim под названием на превью и подтверждение выхода с несохранёнными правками.
  */
 @Composable
 fun CardEditorScreen(
+    saving: Boolean,
     initial: CardDraft,
     otherCards: List<Card>,
     onClose: () -> Unit,
     onSave: (CardDraft, BarcodeFormat) -> Unit,
-    onDelete: ((Card) -> Unit)?,
+    onDelete: ((Card, List<String?>) -> Unit)?,
+    resolvedSource: Card? = initial.source,
+    sourceLoading: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(initial) }
+    val latestSource by rememberUpdatedState(resolvedSource)
+    val restoredFlag = remember { booleanArrayOf(false) }
+    val saver = remember {
+        Saver<CardDraft, List<Any?>>(
+            save = { d ->
+                listOf(
+                    d.name, d.number, d.format?.name, d.note, d.favorite, d.showName,
+                    d.stagedImage, d.removeImage, d.stagedBack, d.removeBack,
+                )
+            },
+            restore = { l ->
+                restoredFlag[0] = true
+                CardDraft(
+                    source = latestSource,
+                    name = l[0] as String,
+                    number = l[1] as String,
+                    format = (l[2] as String?)?.let { name -> BarcodeFormat.entries.firstOrNull { it.name == name } },
+                    note = l[3] as String,
+                    favorite = l[4] as Boolean,
+                    showName = l[5] as Boolean,
+                    stagedImage = l[6] as String?,
+                    removeImage = l[7] as Boolean,
+                    stagedBack = l[8] as String?,
+                    removeBack = l[9] as Boolean,
+                )
+            },
+        )
+    }
+    var draft by rememberSaveable(stateSaver = saver) { mutableStateOf(initial) }
     var busy by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    var formatMenu by remember { mutableStateOf(false) }
 
-    // Открытая сторона в превью: 0 — лицевая, 1 — обратная.
+    // Подхватываем исходную карту из Room после пересоздания процесса, чтобы сохранение обновляло её, а не создавало дубликат.
+    LaunchedEffect(resolvedSource) {
+        if (resolvedSource != null && draft.source?.id != resolvedSource.id) {
+            draft = if (!restoredFlag[0] && initial.source == null) {
+                CardDraft(source = resolvedSource)
+            } else {
+                draft.copy(source = resolvedSource)
+            }
+        }
+    }
+    // Если временное фото в cacheDir исчезло за время выгрузки процесса — мягко сбрасываем ссылку.
+    LaunchedEffect(Unit) {
+        val checkFront = draft.stagedImage
+        val checkBack = draft.stagedBack
+        if (checkFront != null || checkBack != null) {
+            val (frontOk, backOk) = withContext(Dispatchers.IO) {
+                (checkFront == null || File(checkFront).isFile) to (checkBack == null || File(checkBack).isFile)
+            }
+            if (!frontOk || !backOk) {
+                draft = draft.copy(
+                    stagedImage = if (frontOk) draft.stagedImage else null,
+                    stagedBack = if (backOk) draft.stagedBack else null,
+                )
+            }
+        }
+    }
+
+    val baseline = remember(initial, resolvedSource) {
+        if (initial.source == null && resolvedSource != null) CardDraft(source = resolvedSource) else initial
+    }
+    val dirty = draft != baseline
+
+    fun discardAndClose() {
+        val frontToDelete = draft.stagedImage
+        val backToDelete = draft.stagedBack
+        scope.launch(Dispatchers.IO) {
+            CardImages.delete(frontToDelete)
+            CardImages.delete(backToDelete)
+        }
+        onClose()
+    }
+
+    fun requestClose() {
+        if (saving) return
+        if (dirty) confirmDiscard = true else discardAndClose()
+    }
+    BackHandler(onBack = ::requestClose)
+
     val sides = rememberPagerState { 2 }
-    fun close() { CardImages.delete(draft.stagedImage); CardImages.delete(draft.stagedBack); onClose() }
-    BackHandler(onBack = ::close)
 
     fun applyScan(scan: ScanValue) {
         draft = draft.copy(number = scan.value, format = scan.format)
     }
 
-    /** Новое фото стороны карты; если номер ещё пуст — пробуем найти на фото штрихкод. */
     fun useImage(staged: String?, back: Boolean) {
         if (staged == null) {
             Toast.makeText(context, "Не удалось открыть изображение", Toast.LENGTH_SHORT).show(); return
         }
+        val oldStaged = if (back) draft.stagedBack else draft.stagedImage
+        if (oldStaged != null) scope.launch(Dispatchers.IO) { CardImages.delete(oldStaged) }
         draft = if (back) {
-            CardImages.delete(draft.stagedBack)
             draft.copy(stagedBack = staged, removeBack = false)
         } else {
-            CardImages.delete(draft.stagedImage)
             draft.copy(stagedImage = staged, removeImage = false)
         }
         if (draft.number.isBlank()) scope.launch {
@@ -165,7 +265,6 @@ fun CardEditorScreen(
             if (found != null) applyScan(found) else Toast.makeText(context, "Код на изображении не найден", Toast.LENGTH_LONG).show()
         }
     }
-    // Камера снимает одну или обе стороны: два снимка — лицевая и обратная, один — открытая сейчас сторона.
     val photoCamera = rememberDocumentScanner(pages = 2) { uris ->
         scope.launch {
             val staged = withContext(Dispatchers.IO) { uris.take(2).map { CardImages.stage(context, it) } }
@@ -174,14 +273,14 @@ fun CardEditorScreen(
             } else useImage(staged.firstOrNull(), back = sides.currentPage == 1)
         }
     }
-    val photoGallery = rememberImagePicker { uri ->
+    val photoGallery = rememberPhotoPicker { uri ->
         scope.launch { useImage(withContext(Dispatchers.IO) { CardImages.stage(context, uri) }, back = sides.currentPage == 1) }
     }
 
     val autoFormat = remember(draft.number) { guessBarcodeFormat(draft.number) }
     val chosenFormat = draft.format ?: autoFormat
-    val fits = remember(draft.number, chosenFormat) { draft.number.isBlank() || canEncodeBarcode(draft.number.trim(), chosenFormat) }
-    val savedFormat = if (fits) chosenFormat else BarcodeFormat.CODE_128
+    val number = if (draft.format == null) draft.number.trim() else draft.number
+    val fits = remember(number, chosenFormat) { canEncodeBarcode(number, chosenFormat) }
     val duplicate = remember(draft.number, otherCards) {
         draft.number.trim().takeIf { it.isNotEmpty() }?.let { n -> otherCards.firstOrNull { it.barcodeValue.equals(n, ignoreCase = true) } }
     }
@@ -190,14 +289,14 @@ fun CardEditorScreen(
     val image by rememberImage(imagePath, 1080)
     val backPath = draft.stagedBack ?: draft.source?.backImagePath?.takeUnless { draft.removeBack }
     val backImage by rememberImage(backPath, 1080)
-    val canSave = draft.name.isNotBlank() && draft.number.isNotBlank()
+    val canSave = draft.name.isNotBlank() && fits && !busy && !sourceLoading
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::close) { Icon(Icons.Filled.Close, "Закрыть") }
+            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, "Закрыть") }
             Text(if (draft.source == null) "Новая карта" else "Карта", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            GradientPill("Сохранить", enabled = canSave, modifier = Modifier.padding(end = 8.dp)) {
-                onSave(draft.copy(name = draft.name.trim(), number = draft.number.trim(), note = draft.note.trim()), savedFormat)
+            GradientPill("Сохранить", enabled = !saving && canSave, modifier = Modifier.padding(end = 8.dp)) {
+                onSave(draft.copy(name = draft.name.trim(), number = number, note = draft.note.trim()), chosenFormat)
             }
         }
 
@@ -205,9 +304,7 @@ fun CardEditorScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Превью карты — так она будет выглядеть в списке.
             val visual = Card(id = "", name = draft.name.ifBlank { "Карта" }, barcodeValue = "", createdAt = 0, updatedAt = 0).visual()
-            // Две стороны карты листаются свайпом.
             HorizontalPager(state = sides, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
                 val bitmap = if (page == 0) image else backImage
                 Box(
@@ -219,12 +316,17 @@ fun CardEditorScreen(
                 ) {
                     if (bitmap != null) {
                         Image(bitmap.asImageBitmap(), if (page == 0) "Лицевая сторона" else "Обратная сторона", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        if (page == 0 && draft.showName) Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.65f), 0.5f to Color.Transparent),
+                            ),
+                        )
                     } else {
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Filled.DocumentScanner, null, Modifier.size(40.dp), tint = Color.White.copy(alpha = 0.8f))
+                            Icon(Icons.Filled.DocumentScanner, null, Modifier.size(40.dp), tint = if (page == 0) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 if (page == 0) "Добавьте фото карты" else "Обратная сторона (если нужна)",
-                                color = Color.White.copy(alpha = 0.85f), modifier = Modifier.padding(top = 8.dp),
+                                color = if (page == 0) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                             )
                         }
                     }
@@ -237,30 +339,39 @@ fun CardEditorScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 repeat(2) { index ->
                     Box(
-                        Modifier.padding(horizontal = 4.dp).size(if (sides.currentPage == index) 9.dp else 7.dp).clip(RoundedCornerShape(50))
-                            .background(
-                                if (sides.currentPage == index) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            )
+                        Modifier.padding(horizontal = 4.dp).size(32.dp).clip(RoundedCornerShape(16.dp))
                             .clickable { scope.launch { sides.animateScrollToPage(index) } },
-                    )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(if (sides.currentPage == index) 9.dp else 7.dp).clip(RoundedCornerShape(50))
+                                .background(
+                                    if (sides.currentPage == index) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                ),
+                        )
+                    }
                 }
                 Text(
-                    if (sides.currentPage == 0) "  Лицевая сторона" else "  Обратная сторона",
+                    if (sides.currentPage == 0) "Лицевая сторона" else "Обратная сторона",
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 ChipButton(Icons.Filled.DocumentScanner, "Камера", Modifier.weight(1f)) { photoCamera() }
                 ChipButton(Icons.Filled.Image, "Галерея", Modifier.weight(1f)) { photoGallery() }
                 val currentHasImage = if (sides.currentPage == 0) image != null else backImage != null
                 if (currentHasImage) Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable {
-                            draft = if (sides.currentPage == 0) {
-                                CardImages.delete(draft.stagedImage); draft.copy(stagedImage = null, removeImage = true)
+                            if (sides.currentPage == 0) {
+                                val old = draft.stagedImage
+                                if (old != null) scope.launch(Dispatchers.IO) { CardImages.delete(old) }
+                                draft = draft.copy(stagedImage = null, removeImage = true)
                             } else {
-                                CardImages.delete(draft.stagedBack); draft.copy(stagedBack = null, removeBack = true)
+                                val old = draft.stagedBack
+                                if (old != null) scope.launch(Dispatchers.IO) { CardImages.delete(old) }
+                                draft = draft.copy(stagedBack = null, removeBack = true)
                             }
                         },
                     contentAlignment = Alignment.Center,
@@ -272,13 +383,13 @@ fun CardEditorScreen(
                 capitalization = KeyboardCapitalization.Words,
             )
             CardlyField(
-                draft.number, { draft = draft.copy(number = it, format = null) }, "Номер карты",
+                draft.number, { draft = draft.copy(number = it) }, "Номер карты",
                 keyboardType = KeyboardType.Ascii,
                 capitalization = KeyboardCapitalization.Characters,
-                isError = !fits && !canEncodeBarcode(draft.number.trim(), BarcodeFormat.CODE_128),
+                isError = number.isNotBlank() && !fits,
                 supportingText = when {
                     draft.number.isBlank() -> "Отсканируйте код или введите номер"
-                    !fits && !canEncodeBarcode(draft.number.trim(), BarcodeFormat.CODE_128) -> "Такой номер не получится показать штрихкодом"
+                    !fits -> "Номер не подходит для «${formatTitle(chosenFormat)}» — выберите другой формат"
                     duplicate != null -> "Такая карта уже есть: «${duplicate.name}»"
                     else -> null
                 },
@@ -293,8 +404,26 @@ fun CardEditorScreen(
                 },
             )
 
-            if (image != null) {
-                Panel {
+            // Селектор формата штрихкода: Авто + все поддерживаемые форматы.
+            Panel {
+                Box {
+                    val subtitle = if (draft.format == null) "Авто (${formatTitle(autoFormat)})" else formatTitle(draft.format!!)
+                    PanelRow(Icons.Filled.QrCode2, Brand.violet, "Формат кода", subtitle, onClick = { formatMenu = true })
+                    CardlyMenu(formatMenu, { formatMenu = false }) {
+                        MenuRow("Авто (${formatTitle(autoFormat)})", selected = draft.format == null) {
+                            formatMenu = false
+                            draft = draft.copy(format = null)
+                        }
+                        selectableFormats.forEach { fmt ->
+                            MenuRow(formatTitle(fmt), selected = draft.format == fmt) {
+                                formatMenu = false
+                                draft = draft.copy(format = fmt)
+                            }
+                        }
+                    }
+                }
+                if (image != null) {
+                    PanelDivider()
                     PanelSwitch(Icons.Filled.TextFields, Brand.cyan, "Название поверх фото", null, draft.showName) {
                         draft = draft.copy(showName = it)
                     }
@@ -305,7 +434,9 @@ fun CardEditorScreen(
 
             if (draft.source != null && onDelete != null) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onDelete(draft.source!!) }.padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .clickable { onDelete(draft.source!!, listOf(draft.stagedImage, draft.stagedBack)) }
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(Icons.Filled.Delete, null, tint = Brand.danger)
@@ -315,4 +446,13 @@ fun CardEditorScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text("Несохранённые изменения") },
+        text = { Text("Закрыть редактор без сохранения?") },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text("Закрыть", color = Brand.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Остаться") } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }

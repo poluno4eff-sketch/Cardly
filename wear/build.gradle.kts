@@ -18,8 +18,8 @@ android {
         applicationId = "ru.cardly.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.0"
+        versionCode = 17
+        versionName = "0.4.2"
     }
 
     buildFeatures { compose = true }
@@ -38,12 +38,13 @@ android {
 
     buildTypes {
         debug {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (cardlyCanSign) signingConfigs.getByName("cardlyBeta") else null
         }
     }
@@ -55,6 +56,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":core:model"))
     implementation(project(":core:barcode"))
     implementation(project(":core:sync"))
@@ -68,5 +70,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
     // Компликация «Оплата» на циферблат.
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
+    // Плитка (Wear OS Tile) рядом с циферблатом.
+    implementation("androidx.wear.tiles:tiles:1.4.1")
+    implementation("androidx.wear.protolayout:protolayout:1.2.1")
+    implementation("androidx.wear.protolayout:protolayout-material:1.2.1")
+    implementation("androidx.concurrent:concurrent-futures:1.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -35,10 +36,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
@@ -103,17 +106,38 @@ fun List<Card>.filteredSorted(query: String, sort: SortMode): List<Card> {
         it.name.contains(q, true) || it.cardNumber.contains(q, true) || it.barcodeValue.contains(q, true) || it.note.contains(q, true)
     }
     return when (sort) {
-        SortMode.FAVORITES -> filtered.sortedWith(compareByDescending<Card> { it.favorite }.thenBy { it.sortOrder })
+        SortMode.FAVORITES -> filtered.sortedWith(
+            compareByDescending<Card> { it.favorite }
+                .thenBy { it.sortOrder }
+                .thenBy { it.name.lowercase(Locale.getDefault()) },
+        )
+        SortMode.MANUAL -> filtered.sortedWith(
+            compareBy<Card> { it.sortOrder }
+                .thenBy { it.createdAt }
+                .thenBy { it.id },
+        )
         SortMode.NAME -> filtered.sortedBy { it.name.lowercase(Locale.getDefault()) }
         SortMode.RECENT -> filtered.sortedByDescending { it.lastUsedAt ?: 0L }
         SortMode.ADDED -> filtered.sortedByDescending { it.createdAt }
     }
 }
 
+/** Единый порядок карт для синхронизации с часами (совпадает и при автоотправке, и по запросу «Обновить» с часов). */
+fun List<Card>.sortedForWear(sort: SortMode): List<Card> =
+    if (sort == SortMode.MANUAL) {
+        sortedWith(compareBy<Card> { it.sortOrder }.thenBy { it.createdAt }.thenBy { it.id })
+    } else {
+        sortedWith(
+            compareByDescending<Card> { it.favorite }
+                .thenBy { it.sortOrder }
+                .thenBy { it.name.lowercase(Locale.getDefault()) },
+        )
+    }
+
 fun List<BusinessCard>.filteredSortedContacts(query: String, sort: SortMode): List<BusinessCard> {
     val filtered = filter { it.matches(query) }
     return when (sort) {
-        SortMode.FAVORITES -> filtered.sortedWith(compareByDescending<BusinessCard> { it.favorite }.thenByDescending { it.createdAt })
+        SortMode.FAVORITES, SortMode.MANUAL -> filtered.sortedWith(compareByDescending<BusinessCard> { it.favorite }.thenByDescending { it.createdAt })
         SortMode.NAME -> filtered.sortedBy { it.title.lowercase(Locale.getDefault()) }
         SortMode.RECENT -> filtered.sortedByDescending { it.lastUsedAt ?: 0L }
         SortMode.ADDED -> filtered.sortedByDescending { it.createdAt }
@@ -140,10 +164,14 @@ fun HomeScreen(
     onAdd: (AddAction) -> Unit,
     onOpenSettings: () -> Unit,
     onSync: () -> Unit,
+    onReorderCards: (List<String>) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var reordering by remember { mutableStateOf(false) }
+    var reorderList by remember { mutableStateOf<List<Card>>(emptyList()) }
     var sortMenu by remember { mutableStateOf(false) }
     var appMenu by remember { mutableStateOf(false) }
     var viewMenu by remember { mutableStateOf(false) }
@@ -152,7 +180,16 @@ fun HomeScreen(
     val display = if (isCards) settings.cardsDisplay else settings.contactsDisplay
     val sort = if (isCards) settings.cardsSort else settings.contactsSort
 
-    LaunchedEffect(tab) { query = ""; searchOpen = false }
+    androidx.activity.compose.BackHandler(enabled = searchOpen) {
+        searchOpen = false
+        query = ""
+        keyboard?.hide()
+    }
+    androidx.activity.compose.BackHandler(enabled = reordering) {
+        reordering = false
+    }
+
+    LaunchedEffect(tab) { query = ""; searchOpen = false; reordering = false }
 
     Column(Modifier.fillMaxSize().safeTopPadding().navigationBarsPadding()) {
         // ---------- Верхняя строка: как в утверждённом дизайне ----------
@@ -161,11 +198,11 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "Cardly",
+                "Cardly", modifier = Modifier.weight(1f), maxLines = 1,
+                autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 36.sp),
                 style = TextStyle(brush = Brand.titleGradient, fontSize = 36.sp, fontFamily = Brand.logoFont),
             )
-            Spacer(Modifier.weight(1f))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!reordering) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 HeaderButton(if (searchOpen) Icons.Filled.Close else Icons.Filled.Search, "Поиск") {
                     searchOpen = !searchOpen
                     if (!searchOpen) query = ""
@@ -182,7 +219,7 @@ fun HomeScreen(
                     ) { viewMenu = true }
                     CardlyMenu(viewMenu, { viewMenu = false }) {
                         MenuHeader("На плитке")
-                        MenuRow("Данные визитки", Icons.Filled.Notes, selected = !settings.contactsShowPhoto) {
+                        MenuRow("Данные визитки", Icons.AutoMirrored.Filled.Notes, selected = !settings.contactsShowPhoto) {
                             viewMenu = false; onSettingsChange(settings.copy(contactsShowPhoto = false))
                         }
                         MenuRow("Фото визитки", Icons.Filled.Image, selected = settings.contactsShowPhoto) {
@@ -201,15 +238,29 @@ fun HomeScreen(
                     HeaderButton(Icons.AutoMirrored.Filled.Sort, "Сортировка") { sortMenu = true }
                     CardlyMenu(sortMenu, { sortMenu = false }) {
                         MenuHeader("Сортировка")
-                        listOf(
-                            SortMode.FAVORITES to "Сначала избранные",
-                            SortMode.NAME to "По названию",
-                            SortMode.RECENT to "Недавно открытые",
-                            SortMode.ADDED to "Недавно добавленные",
-                        ).forEach { (mode, title) ->
+                        val sortOptions = buildList {
+                            add(SortMode.FAVORITES to "Сначала избранные")
+                            if (isCards) add(SortMode.MANUAL to "Свой порядок")
+                            add(SortMode.NAME to "По названию")
+                            add(SortMode.RECENT to "Недавно открытые")
+                            add(SortMode.ADDED to "Недавно добавленные")
+                        }
+                        sortOptions.forEach { (mode, title) ->
                             MenuRow(title, selected = sort == mode) {
                                 sortMenu = false
+                                reordering = false
                                 onSettingsChange(if (isCards) settings.copy(cardsSort = mode) else settings.copy(contactsSort = mode))
+                            }
+                        }
+                        if (isCards && (cards?.size ?: 0) > 1) {
+                            MenuHeader("Порядок")
+                            MenuRow("Упорядочить вручную", Icons.AutoMirrored.Filled.Sort) {
+                                sortMenu = false
+                                searchOpen = false
+                                query = ""
+                                val baseSort = if (settings.cardsSort == SortMode.MANUAL) SortMode.MANUAL else SortMode.FAVORITES
+                                reorderList = cards.orEmpty().filteredSorted("", baseSort)
+                                reordering = true
                             }
                         }
                     }
@@ -235,6 +286,8 @@ fun HomeScreen(
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Очистить") } },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -245,7 +298,61 @@ fun HomeScreen(
 
         // ---------- Список ----------
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (isCards) {
+            if (isCards && reordering) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text("Меняйте порядок стрелками", style = MaterialTheme.typography.titleMedium)
+                        ru.cardly.mobile.ui.GradientPill("Готово") {
+                            if (settings.cardsSort != SortMode.MANUAL) {
+                                onSettingsChange(settings.copy(cardsSort = SortMode.MANUAL))
+                            }
+                            onReorderCards(reorderList.map { it.id })
+                            reordering = false
+                        }
+                    }
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(reorderList.size, key = { reorderList[it].id }) { idx ->
+                            val card = reorderList[idx]
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("${idx + 1}.", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(min = 26.dp))
+                                Text(card.name, Modifier.weight(1f).padding(horizontal = 6.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                if (card.favorite) Icon(Icons.Filled.Star, null, Modifier.size(18.dp).padding(end = 4.dp), tint = Brand.star)
+                                IconButton(
+                                    enabled = idx > 0,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        reorderList = reorderList.toMutableList().also {
+                                            val tmp = it[idx - 1]; it[idx - 1] = it[idx]; it[idx] = tmp
+                                        }
+                                    },
+                                ) { Icon(Icons.Filled.KeyboardArrowUp, "Вверх", tint = if (idx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
+                                IconButton(
+                                    enabled = idx < reorderList.lastIndex,
+                                    onClick = {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        reorderList = reorderList.toMutableList().also {
+                                            val tmp = it[idx + 1]; it[idx + 1] = it[idx]; it[idx] = tmp
+                                        }
+                                    },
+                                ) { Icon(Icons.Filled.KeyboardArrowDown, "Вниз", tint = if (idx < reorderList.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
+                            }
+                        }
+                    }
+                }
+            } else if (isCards) {
                 val list = cards
                 if (list != null) {
                     val visible = remember(list, query, sort) { list.filteredSorted(query, sort) }
@@ -357,7 +464,9 @@ private fun TileGrid(
             else -> if (landscape) 4 else 2
         }
         val fitThree = (maxHeight - 12.dp - spacing * 2) / 3
+        val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
         val largeHeight = min(fitThree, (maxWidth - 24.dp) / 1.35f)
+            .coerceAtLeast(if (scale > 1.1f) 140.dp * scale else 1.dp)
         val state = rememberLazyGridState()
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
@@ -391,9 +500,9 @@ private fun TabSwitch(tab: HomeTab, onTab: (HomeTab) -> Unit) {
 @Composable
 private fun TabButton(icon: ImageVector, title: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.width(132.dp).height(44.dp).clip(RoundedCornerShape(22.dp))
+        Modifier.widthIn(min = 124.dp).height(44.dp).clip(RoundedCornerShape(22.dp))
             .background(if (selected) Brand.gradient else SolidColor(Color.Transparent))
-            .clickable(enabled = !selected, onClick = onClick),
+            .clickable(enabled = !selected, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {

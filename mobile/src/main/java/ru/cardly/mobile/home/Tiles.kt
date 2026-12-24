@@ -103,10 +103,14 @@ fun CardTile(card: Card, modifier: Modifier, onClick: () -> Unit, onLongClick: (
             color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
             maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        if (card.favorite) Icon(
-            Icons.Filled.Star, "Избранная", Modifier.align(Alignment.BottomStart).padding(14.dp).size(22.dp),
-            tint = Brand.star,
-        )
+        if (card.favorite) Box(
+            Modifier.align(Alignment.BottomStart).padding(12.dp).size(30.dp)
+                .clip(CircleShape)
+                .background(if (image != null) Color.Black.copy(alpha = 0.45f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Star, "Избранная", Modifier.size(20.dp), tint = Brand.star)
+        }
     }
 }
 
@@ -153,8 +157,13 @@ fun ContactTile(contact: BusinessCard, modifier: Modifier, compact: Boolean, sho
                 }
             }
         }
-        if (contact.favorite) Icon(
-            Icons.Filled.Star, "Избранная", Modifier.align(Alignment.TopEnd).padding(12.dp).size(20.dp), tint = Brand.star,
-        )
+        if (contact.favorite) Box(
+            Modifier.align(Alignment.TopEnd).padding(10.dp).size(28.dp)
+                .clip(CircleShape)
+                .background(if (image != null) Color.Black.copy(alpha = 0.45f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Star, "Избранная", Modifier.size(18.dp), tint = Brand.star)
+        }
     }
 }

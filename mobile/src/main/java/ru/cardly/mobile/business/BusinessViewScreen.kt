@@ -6,7 +6,9 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -16,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,11 +45,12 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,37 +59,46 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import ru.cardly.core.barcode.BarcodeBitmapRenderer
+import ru.cardly.core.model.BarcodeFormat
 import ru.cardly.core.model.BusinessCard
 import ru.cardly.mobile.data.rememberImage
 import ru.cardly.mobile.home.CARD_RATIO
-import ru.cardly.mobile.ui.photoFrame
-import ru.cardly.mobile.ui.safeTopPadding
 import ru.cardly.mobile.ui.Brand
 import ru.cardly.mobile.ui.CardlyMenu
 import ru.cardly.mobile.ui.IconBadge
 import ru.cardly.mobile.ui.MenuRow
 import ru.cardly.mobile.ui.Panel
 import ru.cardly.mobile.ui.PanelDivider
+import ru.cardly.mobile.ui.photoFrame
+import ru.cardly.mobile.ui.safeTopPadding
 
 private val callGreen = Color(0xFF2ECC71)
 private val whatsapp = Color(0xFF25D366)
 private val telegram = Color(0xFF2AABEE)
 
-/** Экран визитки: позвонить, написать, открыть сайт или адрес, сохранить в контакты. */
+/** Экран визитки: позвонить, написать, открыть сайт/адрес, QR-код vCard, сохранить в контакты. */
 @Composable
 fun BusinessViewScreen(
     contact: BusinessCard,
@@ -101,9 +113,12 @@ fun BusinessViewScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var showBack by remember { mutableStateOf(false) }
     var rawOpen by remember { mutableStateOf(false) }
-    val image by rememberImage(if (showBack) contact.backImagePath else contact.frontImagePath, 1440)
-    // Звонок — первый номер (не факс); WhatsApp/Telegram — номер с такой подписью на визитке, иначе тот же.
-    // Подписи номеров (WhatsApp, факс…): из самого номера, а для старых визиток — из сохранённого распознанного текста.
+    var qrOpen by remember { mutableStateOf(false) }
+
+    val primaryPath = if (showBack) (contact.backImagePath ?: contact.frontImagePath) else (contact.frontImagePath ?: contact.backImagePath)
+    val hasBothSides = !contact.frontImagePath.isNullOrBlank() && !contact.backImagePath.isNullOrBlank()
+    val image by rememberImage(primaryPath, 1440)
+
     val textTags = remember(contact.rawText) {
         if (contact.rawText.isBlank()) emptyMap()
         else BusinessCardParser.parse(contact.rawText).phones.mapNotNull { p ->
@@ -111,22 +126,29 @@ fun BusinessViewScreen(
         }.toMap()
     }
     fun tagOf(value: String) = BusinessCardParser.phoneTag(value) ?: textTags[dialable(value).filter(Char::isDigit)]
-    val phone = (contact.phones.firstOrNull { tagOf(it)?.contains("факс") != true } ?: contact.phones.firstOrNull())?.let(::dialable)
-    fun tagged(name: String) = contact.phones.firstOrNull { tagOf(it)?.contains(name, ignoreCase = true) == true }?.let(::dialable)
-    val whatsappPhone = tagged("WhatsApp") ?: phone
-    val telegramPhone = tagged("Telegram") ?: phone
-    // Сайт (не ссылка на Telegram) — отдельная кнопка; при пяти кнопках делаем их чуть меньше.
-    val site = contact.websites.firstOrNull { !it.contains("t.me/", ignoreCase = true) }
+    val phone = (
+        contact.phones.firstOrNull { tagOf(it)?.contains("факс") != true && dialable(it).isNotEmpty() }
+            ?: contact.phones.firstOrNull { dialable(it).isNotEmpty() }
+        )?.let(::dialable)
+    fun tagged(name: String) = contact.phones.firstOrNull {
+        tagOf(it)?.contains(name, ignoreCase = true) == true && dialable(it).isNotEmpty()
+    }?.let(::dialable)
+    val whatsappPhone = (tagged("WhatsApp") ?: phone)?.let(::normalizeMessengerPhone)
+    val telegramPhone = (tagged("Telegram") ?: phone)?.let(::normalizeMessengerPhone)
+    val telegramHandle = contact.telegram()
+    val site = contact.websites.firstOrNull { it.isNotBlank() && extractTelegramHandle(it) == null }
     val compact = site != null
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = { qrOpen = true }) { Icon(Icons.Filled.QrCode2, "QR-код контакта") }
             IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Изменить") }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Ещё") }
                 CardlyMenu(menu, { menu = false }) {
+                    MenuRow("QR-код (vCard)", Icons.Filled.QrCode2) { menu = false; qrOpen = true }
                     MenuRow("Поделиться", Icons.Filled.Share) { menu = false; share(context, contact) }
                     MenuRow(if (contact.favorite) "Убрать из избранного" else "В избранное", if (contact.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
                         menu = false; onToggleFavorite()
@@ -141,10 +163,10 @@ fun BusinessViewScreen(
                 Image(
                     bitmap.asImageBitmap(), "Визитка",
                     Modifier.fillMaxWidth().aspectRatio(CARD_RATIO).clip(RoundedCornerShape(20.dp)).photoFrame(20.dp)
-                        .clickable(enabled = contact.backImagePath != null) { showBack = !showBack },
+                        .clickable(enabled = hasBothSides) { showBack = !showBack },
                     contentScale = ContentScale.Crop,
                 )
-                if (contact.backImagePath != null) Text(
+                if (hasBothSides) Text(
                     if (showBack) "Обратная сторона · нажмите, чтобы перевернуть" else "Нажмите на фото, чтобы перевернуть",
                     Modifier.fillMaxWidth().padding(top = 6.dp), fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -156,20 +178,26 @@ fun BusinessViewScreen(
                 .filter(String::isNotBlank).joinToString(" · ")
             if (sub.isNotBlank()) Text(sub, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            // Быстрые действия
-            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                QuickAction(Icons.Filled.Call, "Позвонить", callGreen, phone != null, compact) { phone?.let { open(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$it"))) } }
-                QuickAction(Icons.AutoMirrored.Filled.Send, "Telegram", telegram, telegramPhone != null || contact.telegram() != null, compact) {
-                    val target = contact.telegram()?.let { "https://t.me/$it" } ?: telegramPhone?.let { "https://t.me/$it" }
+            FlowRow(
+                Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickAction(Icons.Filled.Call, "Позвонить", callGreen, phone != null, compact) {
+                    phone?.let { open(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) }
+                }
+                QuickAction(Icons.AutoMirrored.Filled.Send, "Telegram", telegram, telegramHandle != null || telegramPhone != null, compact) {
+                    val target = telegramHandle?.let { "https://t.me/$it" } ?: telegramPhone?.let { "https://t.me/$it" }
                     target?.let { open(context, Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
                 }
-                QuickAction(Icons.AutoMirrored.Filled.Chat, "WhatsApp", whatsapp, whatsappPhone != null, compact) { whatsappPhone?.let { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${it.trimStart('+')}"))) } }
+                QuickAction(Icons.AutoMirrored.Filled.Chat, "WhatsApp", whatsapp, whatsappPhone != null, compact) {
+                    whatsappPhone?.let { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${it.trimStart('+')}"))) }
+                }
                 QuickAction(Icons.Filled.Email, "Почта", Brand.violet, contact.emails.isNotEmpty(), compact) {
-                    open(context, Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${contact.emails.first()}")))
+                    open(context, Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", contact.emails.first().trim(), null)))
                 }
                 site?.let { url ->
                     QuickAction(Icons.Filled.Language, "Сайт", Brand.cyan, true, compact) {
-                        open(context, Intent(Intent.ACTION_VIEW, Uri.parse(if (url.startsWith("http")) url else "https://$url")))
+                        open(context, Intent(Intent.ACTION_VIEW, Uri.parse(safeHttpUrl(url))))
                     }
                 }
             }
@@ -179,20 +207,27 @@ fun BusinessViewScreen(
                     if (index > 0) PanelDivider()
                     val number = dialable(value)
                     val tag = tagOf(value)
-                    ContactRow(Icons.Filled.Call, callGreen, BusinessCardParser.phoneWithoutTag(value), tag?.replaceFirstChar(Char::uppercaseChar) ?: "Телефон", onClick = { open(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))) }, onLong = { copy(context, value) })
+                    ContactRow(
+                        Icons.Filled.Call, callGreen, BusinessCardParser.phoneWithoutTag(value),
+                        tag?.replaceFirstChar(Char::uppercaseChar) ?: "Телефон",
+                        onClick = { if (number.isNotEmpty()) open(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) },
+                        onLong = { copy(context, value) },
+                    )
                 }
                 val rows = buildList {
-                    contact.emails.forEach { add(Triple(Icons.Filled.Email, it, "mailto:$it")) }
-                    contact.websites.forEach { add(Triple(Icons.Filled.Language, it, if (it.startsWith("http")) it else "https://$it")) }
-                    if (contact.address.isNotBlank()) add(Triple(Icons.Filled.LocationOn, contact.address, "geo:0,0?q=" + Uri.encode(contact.address)))
+                    contact.emails.forEach { add(Triple(Icons.Filled.Email, it, Uri.fromParts("mailto", it.trim(), null))) }
+                    contact.websites.forEach { add(Triple(Icons.Filled.Language, it, Uri.parse(safeHttpUrl(it)))) }
+                    if (contact.address.isNotBlank()) add(Triple(Icons.Filled.LocationOn, contact.address, Uri.parse("geo:0,0?q=" + Uri.encode(contact.address))))
                 }
-                rows.forEachIndexed { index, (icon, text, link) ->
+                rows.forEachIndexed { index, (icon, text, uri) ->
                     if (index > 0 || contact.phones.isNotEmpty()) PanelDivider()
                     val tint = when (icon) { Icons.Filled.Email -> Brand.violet; Icons.Filled.LocationOn -> Color(0xFFFF8A3D); else -> Brand.cyan }
                     val label = when (icon) { Icons.Filled.Email -> "Почта"; Icons.Filled.LocationOn -> "Адрес"; else -> "Сайт" }
-                    ContactRow(icon, tint, text, label, onClick = {
-                        open(context, Intent(if (link.startsWith("mailto")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, Uri.parse(link)))
-                    }, onLong = { copy(context, text) })
+                    ContactRow(
+                        icon, tint, text, label,
+                        onClick = { open(context, Intent(if (icon == Icons.Filled.Email) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, uri)) },
+                        onLong = { copy(context, text) },
+                    )
                 }
                 if (contact.phones.isEmpty() && rows.isEmpty()) Text(
                     "Контактов нет — нажмите ✎, чтобы добавить", Modifier.padding(18.dp),
@@ -225,12 +260,64 @@ fun BusinessViewScreen(
         }
     }
 
+    if (qrOpen) VCardQrDialog(contact = contact, onDismiss = { qrOpen = false })
+
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Удалить визитку?") },
         text = { Text("«${contact.title}» будет удалена.") },
         confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Удалить", color = Brand.danger) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
+}
+
+@Composable
+private fun VCardQrDialog(contact: BusinessCard, onDismiss: () -> Unit) {
+    val qrBitmap by produceState<Result<Bitmap>?>(null, contact) {
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                BarcodeBitmapRenderer.render(
+                    value = VCardBuilder.build(contact),
+                    format = BarcodeFormat.QR_CODE,
+                    width = 960,
+                    height = 960,
+                    margin = 2,
+                )
+            }
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(contact.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val bmp = qrBitmap?.getOrNull()
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    when {
+                        bmp != null -> Image(
+                            bmp.asImageBitmap(), "QR-код визитки",
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            filterQuality = FilterQuality.None,
+                        )
+                        qrBitmap == null -> CircularProgressIndicator(color = Brand.blue)
+                        else -> Text("Не удалось построить QR-код", color = Color.Black, textAlign = TextAlign.Center)
+                    }
+                }
+                Text(
+                    "Наведите камеру другого телефона, чтобы сохранить контакт",
+                    Modifier.padding(top = 12.dp),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }
@@ -243,8 +330,8 @@ private fun QuickAction(icon: ImageVector, title: String, tint: Color, enabled: 
     ) {
         Box(
             Modifier.size(if (compact) 52.dp else 58.dp).clip(CircleShape).background(
-                if (enabled) androidx.compose.ui.graphics.Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint))
-                else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                if (enabled) Brush.linearGradient(listOf(tint.copy(alpha = 0.85f), tint))
+                else SolidColor(MaterialTheme.colorScheme.surfaceContainerHigh),
             ),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, title, tint = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f), modifier = Modifier.size(if (compact) 25.dp else 27.dp)) }
@@ -256,7 +343,6 @@ private fun QuickAction(icon: ImageVector, title: String, tint: Color, enabled: 
 private fun ContactRow(
     icon: ImageVector, tint: Color, text: String, label: String,
     onClick: () -> Unit, onLong: () -> Unit,
-    actions: @Composable () -> Unit = {},
 ) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -267,25 +353,57 @@ private fun ContactRow(
             Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        actions()
         IconButton(onClick = onLong) { Icon(Icons.Filled.ContentCopy, "Скопировать", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
-@Composable
-private fun SmallAction(icon: ImageVector, description: String, tint: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
-    IconButton(onClick = onClick) { Icon(icon, description, tint = tint) }
-}
-
-/** «+7 (949) 123-45-67 (WhatsApp)» → «+79491234567». */
+/** «+7 (949) 123-45-67 (WhatsApp)» → «+79491234567». Для строк без цифр возвращает `""`. */
 fun dialable(value: String): String {
     val core = BusinessCardParser.phoneWithoutTag(value)
     val digits = core.filter { it.isDigit() }
+    if (digits.isEmpty()) return ""
     return if (core.trim().startsWith("+")) "+$digits" else digits
 }
 
-private fun BusinessCard.telegram(): String? = websites.firstOrNull { it.startsWith("t.me/", true) }
-    ?.substringAfter("t.me/")?.substringBefore('/')?.takeIf { it.isNotBlank() }
+/**
+ * Нормализует российские номера без `+` (`8XXXXXXXXXX` → `+7XXXXXXXXXX`, `7XXXXXXXXXX` → `+7XXXXXXXXXX`)
+ * для ссылок `t.me` / `wa.me`, не портя международные номера с `+` (например `+81…`, `+82…`, `+84…`)
+ * и белорусский внутренний формат `8 0XX …`.
+ */
+internal fun normalizeMessengerPhone(raw: String): String {
+    val trimmed = raw.trim()
+    val digits = trimmed.filter(Char::isDigit)
+    if (digits.isEmpty()) return trimmed
+    if (trimmed.startsWith("+")) return "+$digits"
+    if (digits.length == 11 && digits.startsWith("8") && !digits.startsWith("80")) {
+        return "+7${digits.substring(1)}"
+    }
+    if (digits.length == 11 && digits.startsWith("7")) {
+        return "+$digits"
+    }
+    return trimmed
+}
+
+internal fun safeHttpUrl(raw: String): String {
+    val trimmed = raw.trim()
+    return if (trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true)) trimmed
+    else "https://$trimmed"
+}
+
+private val telegramUrlRegex = Regex(
+    """^(?:https?://)?(?:www\.)?(?:t\.me|telegram\.me)/([A-Za-z0-9_+][A-Za-z0-9_/+-]*?)(?:[?#].*)?/*$""",
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun extractTelegramHandle(raw: String): String? {
+    val trimmed = raw.trim()
+    if (trimmed.startsWith("@") && trimmed.length > 1 && trimmed.drop(1).all { it.isLetterOrDigit() || it == '_' }) {
+        return trimmed.drop(1)
+    }
+    return telegramUrlRegex.matchEntire(trimmed)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+}
+
+internal fun BusinessCard.telegram(): String? = websites.firstNotNullOfOrNull(::extractTelegramHandle)
 
 private fun open(context: Context, intent: Intent) {
     try {
@@ -299,7 +417,9 @@ private fun copy(context: Context, value: String) {
     runCatching {
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Контакт", value))
     }
-    Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
+    }
 }
 
 /** Открывает системную форму нового контакта с заполненными полями (разрешения не нужны). */
@@ -313,13 +433,16 @@ private fun saveToContacts(context: Context, contact: BusinessCard) {
         if (contact.note.isNotBlank()) putExtra(ContactsContract.Intents.Insert.NOTES, contact.note)
         val data = ArrayList<ContentValues>()
         contact.phones.forEach { phone ->
-            data += ContentValues().apply {
-                put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
-                put(ContactsContract.CommonDataKinds.Phone.NUMBER, dialable(phone))
-                put(
-                    ContactsContract.CommonDataKinds.Phone.TYPE,
-                    if (phone.contains("факс")) ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK else ContactsContract.CommonDataKinds.Phone.TYPE_WORK,
-                )
+            val number = dialable(phone)
+            if (number.isNotEmpty()) {
+                data += ContentValues().apply {
+                    put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE)
+                    put(ContactsContract.CommonDataKinds.Phone.NUMBER, number)
+                    put(
+                        ContactsContract.CommonDataKinds.Phone.TYPE,
+                        if (phone.contains("факс", ignoreCase = true)) ContactsContract.CommonDataKinds.Phone.TYPE_FAX_WORK else ContactsContract.CommonDataKinds.Phone.TYPE_WORK,
+                    )
+                }
             }
         }
         contact.emails.forEach { email ->

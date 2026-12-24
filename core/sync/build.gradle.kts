@@ -17,6 +17,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":core:model"))
     implementation("com.google.android.gms:play-services-wearable:20.0.1")
 }

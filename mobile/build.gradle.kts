@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -18,17 +20,22 @@ android {
         applicationId = "ru.cardly.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.3.0"
-        // Распознавание визиток (Tesseract) содержит нативный код. Все современные телефоны
-        // (Samsung и др.) — 64-битные ARM, остальные архитектуры только раздувают APK.
+        versionCode = 17
+        versionName = "0.4.2"
+        buildConfigField("boolean", "PUBLIC_EDITION", "true")
+        // Распознавание визиток (Tesseract) содержит нативный код.
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
-    // Переводы библиотек Google на 80+ языков не нужны — оставляем русский и английский.
-    androidResources { localeFilters += setOf("ru", "en") }
+    androidResources {
+        localeFilters += setOf("ru", "en")
+        noCompress += "apk"
+    }
 
     signingConfigs {
         create("cardlyBeta") {
@@ -57,7 +64,43 @@ android {
     }
 }
 
+abstract class EmbedWearApkTask : org.gradle.api.DefaultTask() {
+    @get:org.gradle.api.tasks.InputFile
+    abstract val sourceApk: org.gradle.api.file.RegularFileProperty
+
+    @get:org.gradle.api.tasks.OutputDirectory
+    abstract val outputDir: org.gradle.api.file.DirectoryProperty
+
+    @org.gradle.api.tasks.TaskAction
+    fun copyApk() {
+        val src = sourceApk.get().asFile
+        if (!src.isFile || src.length() == 0L) {
+            throw org.gradle.api.GradleException("Не найден собранный wear-release.apk для встраивания")
+        }
+        val outDir = outputDir.get().asFile
+        outDir.mkdirs()
+        src.copyTo(File(outDir, "cardly-watch.apk"), overwrite = true)
+    }
+}
+
+val embedWearApk = tasks.register<EmbedWearApkTask>("embedWearApk") {
+    dependsOn(":wear:assembleRelease")
+    sourceApk.set(rootProject.layout.projectDirectory.file("wear/build/outputs/apk/release/wear-release.apk"))
+    outputDir.set(layout.buildDirectory.dir("generated/publicReleaseAssets"))
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            embedWearApk,
+            EmbedWearApkTask::outputDir,
+        )
+    }
+}
+
 dependencies {
+    implementation("androidx.work:work-runtime:2.11.2")
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":core:model"))
     implementation(project(":core:data"))
     implementation(project(":core:barcode"))
@@ -75,12 +118,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    // Сканер штрихкодов Google (точнее ZXing, без разрешения на камеру) и распознавание кода с фото.
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
-    // Съёмка карты/визитки с автоматической обрезкой по краям.
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
-    // Офлайн-распознавание текста визиток (русский + английский).
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 }

@@ -290,39 +290,116 @@ object VCardParser {
 
     private fun parseVCard(text: String): ParsedContact {
         // Склеиваем перенесённые строки (начинаются с пробела или табуляции) и мягкие переносы quoted-printable.
-        val unfolded = text.replace("\r\n", "\n").replace("\r", "\n")
-            .replace(Regex("=\n"), "").replace(Regex("\n[ \t]"), "")
+        val unfolded = mutableListOf<String>()
+        for (line in text.replace("\r\n", "\n").replace("\r", "\n").lines()) {
+            val previous = unfolded.lastOrNull()
+            val softBreak = previous != null && previous.endsWith('=') &&
+                previous.substringBefore(':').contains("ENCODING=QUOTED-PRINTABLE", ignoreCase = true)
+            val folded = line.startsWith(' ') || line.startsWith('\t')
+            if (previous != null && (softBreak || folded)) {
+                unfolded[unfolded.lastIndex] = (if (softBreak) previous.dropLast(1) else previous) +
+                    (if (folded) line.drop(1) else line)
+            } else unfolded.add(line)
+        }
+        val extensions = mutableListOf<String>()
         var fn = ""; var n = ""; var org = ""; var title = ""; var address = ""; var note = ""
         val phones = mutableListOf<String>(); val emails = mutableListOf<String>(); val urls = mutableListOf<String>()
-        for (line in unfolded.lines()) {
+        for (line in unfolded) {
             val colon = line.indexOf(':')
             if (colon <= 0) continue
             val head = line.substring(0, colon)
             val params = head.split(';')
             val key = params.first().substringAfterLast('.').uppercase()
-            var value = line.substring(colon + 1)
-            if (params.any { it.equals("ENCODING=QUOTED-PRINTABLE", true) }) value = decodeQuotedPrintable(value)
-            value = value.replace("\\n", " ").replace("\\,", ",").replace("\\;", ";").trim()
+            var rawValue = line.substring(colon + 1)
+            if (params.any { it.equals("ENCODING=QUOTED-PRINTABLE", true) }) rawValue = decodeQuotedPrintable(rawValue)
             when (key) {
-                "FN" -> fn = value
-                "N" -> n = value.split(';').let { parts ->
+                "FN" -> fn = unescapeVCard(rawValue).trim()
+                "N" -> n = splitVCard(rawValue, ';').let { parts ->
                     listOf(parts.getOrNull(0), parts.getOrNull(1), parts.getOrNull(2))
-                        .filterNot { it.isNullOrBlank() }.joinToString(" ")
+                        .map { unescapeVCard(it.orEmpty()).trim() }
+                        .filter(String::isNotBlank)
+                        .joinToString(" ")
                 }
-                "ORG" -> org = value.split(';').filter(String::isNotBlank).joinToString(", ")
-                "TITLE", "ROLE" -> if (title.isBlank()) title = value
-                "TEL" -> BusinessCardParser.normalizePhone(value)?.let { phones += it } ?: run { if (value.isNotBlank()) phones += value }
-                "EMAIL" -> if (value.isNotBlank()) emails += value.lowercase()
-                "URL" -> if (value.isNotBlank()) urls += value.removePrefix("https://").removePrefix("http://")
-                "ADR" -> if (address.isBlank()) address = value.split(';').filter(String::isNotBlank).joinToString(", ")
-                "NOTE" -> note = value
+                "ORG" -> org = splitVCard(rawValue, ';')
+                    .map { unescapeVCard(it).trim() }
+                    .filter(String::isNotBlank)
+                    .joinToString(", ")
+                "TITLE", "ROLE" -> if (title.isBlank()) title = unescapeVCard(rawValue).trim()
+                "TEL" -> {
+                    val value = unescapeVCard(rawValue).trim()
+                    val raw = value.replace(Regex("^tel:", RegexOption.IGNORE_CASE), "").substringBefore(';')
+                    val phone = BusinessCardParser.normalizePhone(raw) ?: raw
+                    if (phone.isNotBlank()) {
+                        phones += phone
+                        Regex(""";ext=(\d+)""", RegexOption.IGNORE_CASE).find(value)?.let {
+                            extensions += "$phone, доб. ${it.groupValues[1]}"
+                        }
+                    }
+                }
+                "EMAIL" -> {
+                    val value = unescapeVCard(rawValue).trim()
+                    if (value.isNotBlank()) emails += value.lowercase()
+                }
+                "URL" -> {
+                    val value = unescapeVCard(rawValue).trim()
+                    if (value.isNotBlank()) urls += value.removePrefix("https://").removePrefix("http://")
+                }
+                "ADR" -> if (address.isBlank()) {
+                    address = splitVCard(rawValue, ';')
+                        .map { unescapeVCard(it).trim() }
+                        .filter(String::isNotBlank)
+                        .joinToString(", ")
+                }
+                "NOTE" -> note = unescapeVCard(rawValue, multiline = true).trim()
             }
         }
         return ParsedContact(
             fullName = fn.ifBlank { n }, company = org, position = title,
             phones = phones.distinct(), emails = emails.distinct(), websites = urls.distinct(),
-            address = address, note = note,
+            address = address, note = (listOf(note) + extensions).filter(String::isNotBlank).joinToString("\n"),
         )
+    }
+
+    private fun splitVCard(raw: String, delimiter: Char): List<String> {
+        val parts = mutableListOf<String>()
+        val current = StringBuilder()
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (ch == '\\' && i + 1 < raw.length) {
+                current.append(ch).append(raw[i + 1])
+                i += 2
+            } else if (ch == delimiter) {
+                parts += current.toString()
+                current.clear()
+                i++
+            } else {
+                current.append(ch)
+                i++
+            }
+        }
+        parts += current.toString()
+        return parts
+    }
+
+    private fun unescapeVCard(raw: String, multiline: Boolean = false): String {
+        val out = StringBuilder(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val ch = raw[i]
+            if (ch == '\\' && i + 1 < raw.length) {
+                when (val next = raw[i + 1]) {
+                    'n', 'N' -> out.append(if (multiline) '\n' else ' ')
+                    '\\', ';', ',' -> out.append(next)
+                    else -> out.append(next)
+                }
+                i += 2
+            } else {
+                out.append(ch)
+                i++
+            }
+        }
+        return out.toString()
     }
 
     private fun parseMeCard(text: String): ParsedContact {

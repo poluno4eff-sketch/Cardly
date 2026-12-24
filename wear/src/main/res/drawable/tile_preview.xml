@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="192dp"
+    android:height="192dp"
+    android:viewportWidth="192"
+    android:viewportHeight="192">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M0,0h192v192h-192z" />
+    <!-- Кнопка «Оплата» -->
+    <path
+        android:fillColor="#176BFF"
+        android:pathData="M48,28h96a16,16 0,0 1,16 16v0a16,16 0,0 1,-16 16h-96a16,16 0,0 1,-16 -16v0a16,16 0,0 1,16 -16z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,42h48a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-48a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <!-- Карта 1 -->
+    <path
+        android:fillColor="#075CAC"
+        android:pathData="M36,68h120a15,15 0,0 1,15 15v0a15,15 0,0 1,-15 15h-120a15,15 0,0 1,-15 -15v0a15,15 0,0 1,15 -15z" />
+    <path
+        android:fillColor="#D9FFFFFF"
+        android:pathData="M62,81h68a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-68a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <!-- Карта 2 -->
+    <path
+        android:fillColor="#077E36"
+        android:pathData="M36,104h120a15,15 0,0 1,15 15v0a15,15 0,0 1,-15 15h-120a15,15 0,0 1,-15 -15v0a15,15 0,0 1,15 -15z" />
+    <path
+        android:fillColor="#D9FFFFFF"
+        android:pathData="M56,117h80a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-80a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+    <!-- Кнопка «Все карты» -->
+    <path
+        android:fillColor="#20232D"
+        android:pathData="M54,140h84a13,13 0,0 1,13 13v0a13,13 0,0 1,-13 13h-84a13,13 0,0 1,-13 -13v0a13,13 0,0 1,13 -13z" />
+    <path
+        android:fillColor="#8AB4FF"
+        android:pathData="M74,151h44a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-44a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+</vector>

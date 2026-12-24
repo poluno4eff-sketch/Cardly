@@ -13,6 +13,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
@@ -64,7 +66,7 @@ fun Int.mlkitToCardly(): BarcodeFormat = when (this) {
     Barcode.FORMAT_DATA_MATRIX -> BarcodeFormat.DATA_MATRIX
     Barcode.FORMAT_PDF417 -> BarcodeFormat.PDF_417
     Barcode.FORMAT_AZTEC -> BarcodeFormat.AZTEC
-    else -> BarcodeFormat.CODE_128
+    else -> BarcodeFormat.UNKNOWN
 }
 
 /**
@@ -77,7 +79,7 @@ fun rememberBarcodeScanner(onResult: (ScanValue) -> Unit): () -> Unit {
     val callback = rememberUpdatedState(onResult)
     val fallback = rememberLauncherForActivityResult(ScanContract()) { result ->
         result.contents?.takeIf(String::isNotBlank)?.let { value ->
-            val format = runCatching { BarcodeFormat.valueOf(result.formatName.orEmpty()) }.getOrDefault(BarcodeFormat.CODE_128)
+            val format = runCatching { BarcodeFormat.valueOf(result.formatName.orEmpty()) }.getOrDefault(BarcodeFormat.UNKNOWN)
             callback.value(ScanValue(value, format))
         }
     }
@@ -89,10 +91,28 @@ fun rememberBarcodeScanner(onResult: (ScanValue) -> Unit): () -> Unit {
                 .enableAutoZoom()
                 .build()
             runCatching {
-                GmsBarcodeScanning.getClient(activity ?: context, options).startScan()
-                    .addOnSuccessListener { barcode ->
-                        val value = barcode.rawValue ?: barcode.displayValue
-                        if (!value.isNullOrBlank()) callback.value(ScanValue(value, barcode.format.mlkitToCardly()))
+                val client = GmsBarcodeScanning.getClient(activity ?: context, options)
+                // Сканер Google — модуль сервисов Google Play, который скачивается при первом запуске.
+                // Если его нет (часто в России или без сервисов Google), не ждём загрузку — сразу встроенный сканер.
+                val modules = com.google.android.gms.common.moduleinstall.ModuleInstall.getClient(context)
+                modules.areModulesAvailable(client)
+                    .addOnSuccessListener { status ->
+                        if (status.areModulesAvailable()) {
+                            client.startScan()
+                                .addOnSuccessListener { barcode ->
+                                    val value = barcode.rawValue ?: barcode.displayValue
+                                    if (!value.isNullOrBlank()) callback.value(ScanValue(value, barcode.format.mlkitToCardly()))
+                                }
+                                .addOnFailureListener { fallback.launch(zxingOptions()) }
+                        } else {
+                            fallback.launch(zxingOptions())
+                            // Пробуем докачать модуль в фоне — в следующий раз откроется сканер Google.
+                            runCatching {
+                                modules.installModules(
+                                    com.google.android.gms.common.moduleinstall.ModuleInstallRequest.newBuilder().addApi(client).build(),
+                                )
+                            }
+                        }
                     }
                     .addOnFailureListener { fallback.launch(zxingOptions()) }
             }.onFailure { fallback.launch(zxingOptions()) }
@@ -110,9 +130,12 @@ suspend fun decodeBarcode(context: Context, bitmap: Bitmap): ScanValue? {
         val scanner = BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build(),
         )
-        val result = scanner.process(InputImage.fromBitmap(bitmap, 0)).awaitOrNull()
-        scanner.close()
-        result?.firstOrNull { !it.rawValue.isNullOrBlank() }
+        try {
+            val result = scanner.process(InputImage.fromBitmap(bitmap, 0)).awaitOrNull()
+            result?.firstOrNull { !it.rawValue.isNullOrBlank() }
+        } finally {
+            scanner.close()
+        }
     }.getOrNull()
     if (mlkit != null) return ScanValue(mlkit.rawValue!!, mlkit.format.mlkitToCardly())
     return BarcodeBitmapDecoder.decode(bitmap)?.let { ScanValue(it.value, it.format) }
@@ -130,16 +153,28 @@ fun rememberImagePicker(onPicked: (Uri) -> Unit): () -> Unit {
     }
 }
 
+/** Фото карты или визитки из галереи — с экраном обрезки. */
+@Composable
+fun rememberPhotoPicker(onPicked: (Uri) -> Unit): () -> Unit {
+    val callback = rememberUpdatedState(onPicked)
+    var cropping by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val picker = rememberImagePicker { cropping = it.toString() }
+    cropping?.let { picked ->
+        CropDialog(Uri.parse(picked), onDone = { cropping = null; callback.value(it) }, onCancel = { cropping = null })
+    }
+    return picker
+}
+
 /**
  * Съёмка документа с автоматической обрезкой по краям (сканер документов Google).
  * Подходит и для пластиковых карт, и для визиток. [pages] — сколько сторон можно снять.
- * Если сканер недоступен, открывается выбор фото из галереи.
+ * Если сканер Google недоступен (модуль не загружен), открывается обычная камера телефона.
  */
 @Composable
 fun rememberDocumentScanner(pages: Int, onScanned: (List<Uri>) -> Unit): () -> Unit {
     val context = LocalContext.current
     val callback = rememberUpdatedState(onScanned)
-    val picker = rememberImagePicker { callback.value(listOf(it)) }
+    val camera = rememberCameraShot(crop = true) { callback.value(listOf(it)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val uris = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages?.map { it.imageUri }.orEmpty()
@@ -149,20 +184,55 @@ fun rememberDocumentScanner(pages: Int, onScanned: (List<Uri>) -> Unit): () -> U
     return remember(context, pages) {
         {
             val activity = context.findActivity()
-            if (activity == null) picker() else runCatching {
+            if (activity == null) camera() else runCatching {
                 val options = GmsDocumentScannerOptions.Builder()
-                    .setGalleryImportAllowed(true)
+                    .setGalleryImportAllowed(false)
                     .setPageLimit(pages)
                     .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
                     .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
                     .build()
                 GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
                     .addOnSuccessListener { sender -> launcher.launch(IntentSenderRequest.Builder(sender).build()) }
-                    .addOnFailureListener {
-                        Toast.makeText(context, "Сканер недоступен — выберите фото", Toast.LENGTH_SHORT).show()
-                        picker()
-                    }
-            }.onFailure { picker() }
+                    .addOnFailureListener { camera() }
+            }.onFailure { camera() }
         }
+    }
+}
+
+/**
+ * Обычная съёмка камерой телефона (полное разрешение, файл во временной папке приложения).
+ * Сначала спрашивает разрешение на камеру; если его не дали — сообщение, без галереи.
+ */
+@Composable
+fun rememberCameraShot(crop: Boolean = false, onShot: (Uri) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val callback = rememberUpdatedState(onShot)
+    var pending by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var cropping by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val take = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = pending?.let(Uri::parse)
+        pending = null
+        if (ok && uri != null) { if (crop) cropping = uri.toString() else callback.value(uri) }
+    }
+    cropping?.let { shot ->
+        CropDialog(Uri.parse(shot), onDone = { cropping = null; callback.value(it) }, onCancel = { cropping = null })
+    }
+    fun start() {
+        val dir = java.io.File(context.cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = java.io.File(dir, "shot-${System.currentTimeMillis()}.jpg")
+        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        pending = uri.toString()
+        runCatching { take.launch(uri) }.onFailure {
+            Toast.makeText(context, "Камера недоступна", Toast.LENGTH_SHORT).show()
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) start() else Toast.makeText(context, "Нужен доступ к камере", Toast.LENGTH_SHORT).show()
+    }
+    return {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) start() else permission.launch(android.Manifest.permission.CAMERA)
     }
 }

@@ -5,11 +5,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="Cardly"
-        android:theme="@android:style/Theme.Material.NoActionBar">
+        android:theme="@style/Theme.Cardly.Wear">
         <!-- Экран оплаты работает и без телефона; скидочные карты приходят с телефона. -->
         <meta-data
             android:name="com.google.android.wearable.standalone"
@@ -17,7 +18,12 @@
         <meta-data
             android:name="ru.cardly.LICENSE"
             android:value="GPL-3.0, Cardly by Alex (poluno4eff)" />
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            tools:ignore="WearRecents">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -30,10 +36,17 @@
             <intent-filter>
                 <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/cardly/cards/catalog" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/cardly/card/img/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
                 <data android:scheme="wear" android:host="*" android:path="/cardly/pay/card" />
             </intent-filter>
         </service>
-        <!-- Кнопка оплаты на часах: вместо Google Wallet открывается экран оплаты Cardly (включается в «Спец. возможностях»). -->
+        <!-- Кнопка оплаты на часах: вместо Google Wallet (и опционально Samsung Wallet) открывается экран оплаты Cardly. -->
         <service
             android:name=".PayAccessibilityService"
             android:exported="true"
@@ -58,10 +71,25 @@
             </intent-filter>
             <meta-data
                 android:name="android.support.wearable.complications.SUPPORTED_TYPES"
-                android:value="ICON" />
+                android:value="ICON,SHORT_TEXT,SMALL_IMAGE" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
                 android:value="0" />
+        </service>
+        <!-- Плитка (Wear OS Tile): быстрый доступ к экрану оплаты и избранным картам. -->
+        <service
+            android:name=".CardlyTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_pay_wallet"
+            android:label="@string/tile_label"
+            android:description="@string/tile_description"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter>
+                <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="androidx.wear.tiles.PREVIEW"
+                android:resource="@drawable/tile_preview" />
         </service>
     </application>
 </manifest>

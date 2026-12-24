@@ -1,6 +1,9 @@
 package ru.cardly.mobile.settings
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -22,9 +24,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
@@ -36,8 +38,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.ScreenLockPortrait
@@ -61,6 +67,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.cardly.mobile.BuildConfig
+import ru.cardly.mobile.data.EmbeddedWatchApk
 import ru.cardly.mobile.ui.safeTopPadding
 import ru.cardly.mobile.ui.AppSettings
 import ru.cardly.mobile.ui.Brand
@@ -68,6 +76,7 @@ import ru.cardly.mobile.ui.Panel
 import ru.cardly.mobile.ui.PanelDivider
 import ru.cardly.mobile.ui.PanelRow
 import ru.cardly.mobile.ui.PanelSwitch
+import ru.cardly.mobile.ui.SectionTitle
 import ru.cardly.mobile.ui.ThemeMode
 
 @Composable
@@ -80,15 +89,42 @@ fun SettingsScreen(
     onExport: () -> Unit,
     onImport: () -> Unit,
     backupFolder: String,
+    backupStatus: String?,
     onPickBackupFolder: () -> Unit,
     payCardPath: String?,
+    watchStatus: String? = null,
     onPayCardCamera: () -> Unit,
     onPayCardGallery: () -> Unit,
     onPayCardRemove: () -> Unit,
 ) {
     var payMenu by remember { mutableStateOf(false) }
     var licensesOpen by remember { mutableStateOf(false) }
+    var savingWatchApk by remember { mutableStateOf(false) }
+    var savedWatchStatus by remember { mutableStateOf<String?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val watchApkSaveLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(EmbeddedWatchApk.APK_MIME),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        savingWatchApk = true
+        scope.launch {
+            val ok = EmbeddedWatchApk.saveToUri(context, uri)
+            savingWatchApk = false
+            if (ok) {
+                val fileName = EmbeddedWatchApk.fileName(version)
+                savedWatchStatus = "Сохранено: $fileName"
+                Toast.makeText(context, "APK для часов сохранён", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "Не удалось сохранить APK для часов", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    val isDarkEffective = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
     if (licensesOpen) androidx.compose.material3.AlertDialog(
         onDismissRequest = { licensesOpen = false },
         title = { Text("Лицензии") },
@@ -123,7 +159,7 @@ fun SettingsScreen(
             Text("Настройки", style = MaterialTheme.typography.headlineMedium)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(14.dp))
+            SectionTitle("Внешний вид")
             Panel {
                 Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeChoice(Icons.Filled.SettingsBrightness, "Как в системе", settings.themeMode == ThemeMode.SYSTEM, Modifier.weight(1f)) {
@@ -137,7 +173,12 @@ fun SettingsScreen(
                     }
                 }
                 PanelDivider()
-                PanelSwitch(Icons.Filled.Contrast, Color(0xFF9AA4B5), "Чёрный фон", null, settings.amoled) {
+                PanelSwitch(
+                    Icons.Filled.Contrast, Color(0xFF9AA4B5),
+                    "Чёрный фон",
+                    if (isDarkEffective) "AMOLED для тёмной темы и часов" else "Применится в тёмной теме и на часах",
+                    settings.amoled,
+                ) {
                     onChange(settings.copy(amoled = it))
                 }
                 PanelDivider()
@@ -146,7 +187,7 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            SectionTitle("Показ карты")
             Panel {
                 PanelSwitch(Icons.Filled.Image, Brand.violet, "Фото карты над кодом", null, settings.showCardImage) {
                     onChange(settings.copy(showCardImage = it))
@@ -164,7 +205,7 @@ fun SettingsScreen(
                     listOf(0 to "Выкл", 1 to "1", 3 to "3", 5 to "5", -1 to "Всегда").forEach { (minutes, title) ->
                         val selected = settings.keepScreenMinutes == minutes
                         Box(
-                            Modifier.weight(if (minutes == 0 || minutes == -1) 1.6f else 1f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                            Modifier.weight(if (minutes == 0 || minutes == -1) 1.6f else 1f).height(44.dp).clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) Brand.gradient else SolidColor(MaterialTheme.colorScheme.surfaceContainerHighest))
                                 .clickable { onChange(settings.copy(keepScreenMinutes = minutes)) },
                             contentAlignment = Alignment.Center,
@@ -183,9 +224,9 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
+            SectionTitle("Часы Wear OS")
             Panel {
-                PanelRow(Icons.Filled.Watch, Brand.blue, "Синхронизировать часы", "Только скидочные карты", onClick = onSync, trailing = {
+                PanelRow(Icons.Filled.Watch, Brand.blue, "Синхронизировать часы", watchStatus ?: "Только скидочные карты", onClick = onSync, trailing = {
                     Icon(Icons.Filled.Sync, null, tint = MaterialTheme.colorScheme.primary)
                 })
                 PanelDivider()
@@ -206,11 +247,61 @@ fun SettingsScreen(
                         if (payCardPath != null) ru.cardly.mobile.ui.MenuRow("Убрать свою картинку", Icons.Filled.Delete, danger = true) { payMenu = false; onPayCardRemove() }
                     }
                 }
+                if (BuildConfig.PUBLIC_EDITION) {
+                    PanelDivider()
+                    PanelRow(
+                        icon = Icons.Filled.Download,
+                        tint = Brand.cyan,
+                        title = "Сохранить APK для часов",
+                        subtitle = when {
+                            savingWatchApk -> "Сохранение…"
+                            savedWatchStatus != null -> savedWatchStatus
+                            else -> "В папку «Загрузки» · Wear OS 3+"
+                        },
+                        onClick = if (savingWatchApk) null else ({
+                            savingWatchApk = true
+                            scope.launch {
+                                when (val result = EmbeddedWatchApk.saveToDownloads(context, version)) {
+                                    is EmbeddedWatchApk.SaveResult.Saved -> {
+                                        savingWatchApk = false
+                                        savedWatchStatus = "В «Загрузках»: ${result.fileName}"
+                                        Toast.makeText(
+                                            context,
+                                            "Сохранено в «Загрузки»: ${result.fileName}",
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    }
+
+                                    is EmbeddedWatchApk.SaveResult.NeedsDocumentPicker -> {
+                                        savingWatchApk = false
+                                        watchApkSaveLauncher.launch(result.fileName)
+                                    }
+
+                                    is EmbeddedWatchApk.SaveResult.Error -> {
+                                        savingWatchApk = false
+                                        Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        }),
+                        trailing = {
+                            if (savingWatchApk) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                Icon(Icons.Filled.Download, null, tint = MaterialTheme.colorScheme.primary)
+                            }
+                        },
+                    )
+                }
             }
 
-            Spacer(Modifier.height(14.dp))
+            SectionTitle("Резервные копии")
             Panel {
-                PanelRow(Icons.Filled.Schedule, Color(0xFF2ECC71), "Автокопия", null, trailing = null)
+                PanelRow(Icons.Filled.Schedule, Color(0xFF2ECC71), "Автокопия", backupStatus, trailing = null)
                 Row(
                     Modifier.fillMaxWidth().padding(start = 64.dp, end = 14.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -218,7 +309,7 @@ fun SettingsScreen(
                     listOf(0 to "Выкл", 1 to "Каждый день", 7 to "Раз в неделю").forEach { (days, title) ->
                         val selected = settings.autoBackupDays == days
                         Box(
-                            Modifier.weight(if (days == 0) 0.8f else 1.3f).height(36.dp).clip(RoundedCornerShape(12.dp))
+                            Modifier.weight(if (days == 0) 0.8f else 1.3f).height(44.dp).clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) Brand.gradient else SolidColor(MaterialTheme.colorScheme.surfaceContainerHighest))
                                 .clickable { onChange(settings.copy(autoBackupDays = days)) },
                             contentAlignment = Alignment.Center,

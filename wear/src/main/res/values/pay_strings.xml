@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pay_accessibility_description">Открывать экран оплаты Cardly вместо Google Wallet (кнопка оплаты на часах). Оплата проходит через Mir Pay.</string>
+    <string name="pay_accessibility_description">Открывать экран оплаты Cardly вместо Google Wallet (и при включении — вместо Samsung Wallet). Оплата проходит через выбранное в системе платёжное приложение.</string>
     <string name="pay_complication_label">Оплата Cardly</string>
+    <string name="pay_complication_short">Оплата</string>
+    <string name="tile_label">Cardly</string>
+    <string name="tile_description">Быстрый доступ к экрану оплаты и избранным картам</string>
+    <string name="tile_no_cards">Нет карт</string>
+    <string name="tile_open_app">Открыть Cardly</string>
+    <string name="tile_all_cards">Все карты</string>
 </resources>

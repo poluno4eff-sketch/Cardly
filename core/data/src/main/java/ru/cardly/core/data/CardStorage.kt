@@ -53,6 +53,12 @@ data class CardEntity(
 
 @Dao
 interface CardDao {
+    @Query("UPDATE cards SET lastUsedAt = :now, useCount = useCount + 1 WHERE id = :id")
+    suspend fun markUsed(id: String, now: Long)
+
+    @Query("UPDATE cards SET favorite = NOT favorite, updatedAt = :now, revision = revision + 1 WHERE id = :id")
+    suspend fun toggleFavorite(id: String, now: Long)
+
     @Query(
         """
         SELECT * FROM cards
@@ -77,8 +83,18 @@ interface CardDao {
     @Query("DELETE FROM cards")
     suspend fun deleteAll()
 
-    @Query("SELECT * FROM cards")
+    @Query("SELECT * FROM cards ORDER BY sortOrder ASC, createdAt ASC, id ASC")
     suspend fun getAll(): List<CardEntity>
+
+    @Query("UPDATE cards SET sortOrder = :sortOrder, updatedAt = :updatedAt WHERE id = :id AND sortOrder != :sortOrder")
+    suspend fun updateSortOrder(id: String, sortOrder: Long, updatedAt: Long)
+
+    @Transaction
+    suspend fun updateSortOrders(orderedIds: List<String>, now: Long) {
+        orderedIds.forEachIndexed { index, id ->
+            updateSortOrder(id = id, sortOrder = index.toLong(), updatedAt = now)
+        }
+    }
 
     @Query("SELECT COUNT(*) FROM cards")
     suspend fun count(): Int
@@ -113,10 +129,16 @@ data class BusinessCardEntity(
 
 @Dao
 interface BusinessCardDao {
+    @Query("UPDATE business_cards SET lastUsedAt = :now WHERE id = :id")
+    suspend fun markUsed(id: String, now: Long)
+
+    @Query("UPDATE business_cards SET favorite = NOT favorite, updatedAt = :now WHERE id = :id")
+    suspend fun toggleFavorite(id: String, now: Long)
+
     @Query("SELECT * FROM business_cards ORDER BY favorite DESC, createdAt DESC")
     fun observeAll(): Flow<List<BusinessCardEntity>>
 
-    @Query("SELECT * FROM business_cards")
+    @Query("SELECT * FROM business_cards ORDER BY createdAt ASC, id ASC")
     suspend fun getAll(): List<BusinessCardEntity>
 
     @Query("SELECT * FROM business_cards WHERE id = :id LIMIT 1")
@@ -177,12 +199,15 @@ abstract class CardDatabase : RoomDatabase() {
 }
 
 interface CardRepository {
+    suspend fun markUsed(id: String)
+    suspend fun toggleFavorite(id: String)
     fun observeActiveCards(): Flow<List<Card>>
     suspend fun getCard(id: String): Card?
     suspend fun save(card: Card)
     suspend fun saveAll(cards: List<Card>)
     suspend fun replaceAll(cards: List<Card>)
     suspend fun delete(id: String)
+    suspend fun reorder(orderedIds: List<String>)
     suspend fun isEmpty(): Boolean
     suspend fun getAll(): List<Card>
 }
@@ -190,6 +215,9 @@ interface CardRepository {
 class RoomCardRepository(
     private val dao: CardDao,
 ) : CardRepository {
+    override suspend fun markUsed(id: String) = dao.markUsed(id, System.currentTimeMillis())
+    override suspend fun toggleFavorite(id: String) = dao.toggleFavorite(id, System.currentTimeMillis())
+
     override fun observeActiveCards(): Flow<List<Card>> =
         dao.observeActiveCards().map { cards -> cards.map(CardEntity::toModel) }
 
@@ -203,12 +231,17 @@ class RoomCardRepository(
 
     override suspend fun delete(id: String) = dao.deleteById(id)
 
+    override suspend fun reorder(orderedIds: List<String>) =
+        dao.updateSortOrders(orderedIds, System.currentTimeMillis())
+
     override suspend fun isEmpty(): Boolean = dao.count() == 0
 
     override suspend fun getAll(): List<Card> = dao.getAll().map(CardEntity::toModel)
 }
 
 interface BusinessCardRepository {
+    suspend fun markUsed(id: String)
+    suspend fun toggleFavorite(id: String)
     fun observeAll(): Flow<List<BusinessCard>>
     suspend fun getAll(): List<BusinessCard>
     suspend fun get(id: String): BusinessCard?
@@ -220,6 +253,9 @@ interface BusinessCardRepository {
 class RoomBusinessCardRepository(
     private val dao: BusinessCardDao,
 ) : BusinessCardRepository {
+    override suspend fun markUsed(id: String) = dao.markUsed(id, System.currentTimeMillis())
+    override suspend fun toggleFavorite(id: String) = dao.toggleFavorite(id, System.currentTimeMillis())
+
     override fun observeAll(): Flow<List<BusinessCard>> =
         dao.observeAll().map { cards -> cards.map(BusinessCardEntity::toModel) }
 

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 enum class DisplayMode { LARGE, GRID }
-enum class SortMode { FAVORITES, NAME, RECENT, ADDED }
+enum class SortMode { FAVORITES, MANUAL, NAME, RECENT, ADDED }
 
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -26,7 +26,6 @@ data class AppSettings(
     val maximumBrightness: Boolean = true,
     /** Сколько минут экран не гаснет при показе карты: 0 — как обычно, -1 — пока открыта карта. Касание продлевает. */
     val keepScreenMinutes: Int = 3,
-    val preventLock: Boolean = false,
     val nfcProtection: Boolean = false,
     val cardSwitcher: Boolean = true,
     /** Показывать фото карты над штрихкодом при показе карты. */
@@ -56,7 +55,6 @@ class CardlyPreferences(context: Context) {
         amoled = preferences.getBoolean("amoled", true),
         maximumBrightness = preferences.getBoolean("maximumBrightness", true),
         keepScreenMinutes = preferences.getInt("keepScreenMinutes", if (preferences.getBoolean("keepScreenOn", true)) 3 else 0),
-        preventLock = preferences.getBoolean("preventLock", false),
         nfcProtection = preferences.getBoolean("nfcProtection", false),
         cardSwitcher = preferences.getBoolean("cardSwitcher", true),
         showCardImage = preferences.getBoolean("showCardImage", true),
@@ -75,7 +73,6 @@ class CardlyPreferences(context: Context) {
             .putBoolean("amoled", settings.amoled)
             .putBoolean("maximumBrightness", settings.maximumBrightness)
             .putInt("keepScreenMinutes", settings.keepScreenMinutes)
-            .putBoolean("preventLock", settings.preventLock)
             .putBoolean("nfcProtection", settings.nfcProtection)
             .putBoolean("cardSwitcher", settings.cardSwitcher)
             .putBoolean("showCardImage", settings.showCardImage)
@@ -94,9 +91,11 @@ class CardlyPreferences(context: Context) {
 object Brand {
     val blue = Color(0xFF176BFF)
     val cyan = Color(0xFF05CAE8)
+    val cyanAccessible = Color(0xFF0A8CC4)
     val violet = Color(0xFF7840FF)
-    val gradient = Brush.linearGradient(listOf(blue, cyan, violet))
-    /** Градиент логотипа — те же цвета, что у кнопки «+». */
+    /** Чуть более насыщенная середина градиента для уверенной читаемости белого текста на кнопках. */
+    val gradient = Brush.linearGradient(listOf(blue, cyanAccessible, violet))
+    /** Градиент логотипа — яркие фирменные цвета. */
     val titleGradient = Brush.horizontalGradient(listOf(blue, cyan, violet))
     /** Готический шрифт логотипа (Pirata One, лицензия SIL OFL), только буквы слова Cardly. */
     val logoFont = androidx.compose.ui.text.font.FontFamily(androidx.compose.ui.text.font.Font(ru.cardly.mobile.R.font.cardly_logo))
@@ -161,6 +160,17 @@ fun CardlyTheme(settings: AppSettings, content: @Composable () -> Unit) {
         labelLarge = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold),
     )
     MaterialTheme(colorScheme = scheme, typography = typography) {
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.DisposableEffect(view, dark) {
+            val activity = view.context as? androidx.activity.ComponentActivity
+            val window = activity?.window
+            if (window != null) {
+                val controller = androidx.core.view.WindowInsetsControllerCompat(window, view)
+                controller.isAppearanceLightStatusBars = !dark
+                controller.isAppearanceLightNavigationBars = !dark
+            }
+            onDispose { }
+        }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = scheme.background,

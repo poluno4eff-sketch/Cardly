@@ -23,9 +23,13 @@ data class BusinessCard(
     val updatedAt: Long,
     val lastUsedAt: Long? = null,
 ) {
-    /** Что показывать заголовком: ФИО, иначе компания, иначе первый телефон. */
+    /** Что показывать заголовком: ФИО, иначе компания, иначе телефон/почта/сайт. */
     val title: String
-        get() = fullName.ifBlank { company }.ifBlank { phones.firstOrNull().orEmpty() }.ifBlank { "Визитка" }
+        get() = fullName.ifBlank { company }
+            .ifBlank { phones.firstOrNull(String::isNotBlank).orEmpty() }
+            .ifBlank { emails.firstOrNull(String::isNotBlank).orEmpty() }
+            .ifBlank { websites.firstOrNull(String::isNotBlank).orEmpty() }
+            .ifBlank { "Визитка" }
 
     fun matches(query: String): Boolean {
         if (query.isBlank()) return true

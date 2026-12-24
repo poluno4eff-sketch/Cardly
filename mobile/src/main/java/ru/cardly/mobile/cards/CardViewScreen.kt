@@ -1,7 +1,5 @@
 package ru.cardly.mobile.cards
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -25,10 +23,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -52,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -76,7 +77,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.cardly.core.barcode.BarcodeBitmapRenderer
 import ru.cardly.core.barcode.isSquare
-import ru.cardly.core.model.BarcodeFormat
 import ru.cardly.core.model.Card
 import ru.cardly.mobile.data.rememberImage
 import ru.cardly.mobile.home.CARD_RATIO
@@ -114,7 +114,7 @@ fun CardViewScreen(
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<Card?>(null) }
     // Любое касание экрана продлевает время, пока экран не гаснет.
-    var touches by remember { mutableStateOf(0) }
+    var touches by remember { mutableIntStateOf(0) }
     DisplayPolicy(settings, wakeKey = current.id to touches)
 
     LaunchedEffect(current.id) {
@@ -198,21 +198,20 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
     val rotation by androidx.compose.animation.core.animateFloatAsState(
         if (flipped) 180f else 0f, androidx.compose.animation.core.tween(380), label = "flip",
     )
-    val barcode by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, card.barcodeValue, card.barcodeFormat) {
-        value = withContext(Dispatchers.Default) {
-            if (card.barcodeValue.isBlank()) null
-            else runCatching { BarcodeBitmapRenderer.render(card.barcodeValue, card.barcodeFormat) }
-                .recoverCatching { BarcodeBitmapRenderer.render(card.barcodeValue, BarcodeFormat.CODE_128) }
-                .getOrNull()
+    val barcode by androidx.compose.runtime.key(card.barcodeValue, card.barcodeFormat) {
+        androidx.compose.runtime.produceState<Result<android.graphics.Bitmap>?>(null) {
+            value = withContext(Dispatchers.Default) {
+                runCatching { BarcodeBitmapRenderer.render(card.barcodeValue, card.barcodeFormat) }
+            }
         }
     }
     val number = card.cardNumber.ifBlank { card.barcodeValue }
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        val shown = if (rotation <= 90f) front else (back ?: front)
+        val shown = if (rotation <= 90f) (front ?: back) else (back ?: front)
         if (shown != null) Box(
             Modifier.fillMaxWidth().aspectRatio(CARD_RATIO)
                 .graphicsLayer { rotationY = rotation; cameraDistance = 14f * density }
@@ -236,19 +235,31 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
                 .padding(horizontal = 18.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val code = barcode
+            val code = barcode?.getOrNull()
             if (code != null) Image(
                 code.asImageBitmap(), "Штрихкод ${card.name}",
                 Modifier.fillMaxWidth(if (card.barcodeFormat.isSquare()) 0.72f else 1f)
-                    .aspectRatio(if (card.barcodeFormat.isSquare()) 1f else 2.3f),
-                contentScale = ContentScale.FillBounds,
-            ) else Box(Modifier.fillMaxWidth().height(120.dp))
+                    .aspectRatio(BarcodeBitmapRenderer.recommendedAspectRatio(card.barcodeFormat)),
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.None,
+            ) else if (barcode == null) Box(Modifier.fillMaxWidth().height(120.dp))
+            else Text("Код недоступен. Проверьте номер в редакторе карты.", color = Color.Black, textAlign = TextAlign.Center)
             if (number.isNotBlank()) Row(
                 Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { copyNumber(context, number) }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(number, color = Color(0xFF111111), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp, textAlign = TextAlign.Center)
+                Text(
+                    number,
+                    color = Color(0xFF111111),
+                    fontSize = if (number.length > 22) 15.sp else 21.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = if (number.length > 22) 0.sp else 1.sp,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 Icon(Icons.Filled.ContentCopy, "Скопировать", Modifier.padding(start = 8.dp).size(18.dp), tint = Color(0xFF777777))
             }
         }
@@ -270,7 +281,7 @@ private fun copyNumber(context: Context, value: String) {
  */
 @Composable
 private fun DisplayPolicy(settings: AppSettings, wakeKey: Any) {
-    val activity = LocalContext.current as? Activity ?: return
+    val activity = androidx.activity.compose.LocalActivity.current ?: return
     val window = activity.window
     val normalBrightness = remember { window.attributes.screenBrightness }
 
@@ -285,20 +296,39 @@ private fun DisplayPolicy(settings: AppSettings, wakeKey: Any) {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    DisposableEffect(activity, settings.nfcProtection) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(activity, lifecycleOwner, settings.nfcProtection) {
         var readerMode = false
-        if (settings.nfcProtection) runCatching {
-            NfcAdapter.getDefaultAdapter(activity)?.enableReaderMode(
-                activity, { },
-                NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or
-                    NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_NFC_BARCODE or
-                    NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,
-                null,
-            )
-            readerMode = true
+        fun enable() {
+            if (!settings.nfcProtection || readerMode) return
+            runCatching {
+                NfcAdapter.getDefaultAdapter(activity)?.enableReaderMode(
+                    activity, { },
+                    NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_NFC_B or NfcAdapter.FLAG_READER_NFC_F or
+                        NfcAdapter.FLAG_READER_NFC_V or NfcAdapter.FLAG_READER_NFC_BARCODE or
+                        NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK or NfcAdapter.FLAG_READER_NO_PLATFORM_SOUNDS,
+                    null,
+                )
+                readerMode = true
+            }
         }
+        fun disable() {
+            if (!readerMode) return
+            runCatching { NfcAdapter.getDefaultAdapter(activity)?.disableReaderMode(activity) }
+            readerMode = false
+        }
+        enable()
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> enable()
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> disable()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
-            if (readerMode) runCatching { NfcAdapter.getDefaultAdapter(activity)?.disableReaderMode(activity) }
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            disable()
             window.attributes = window.attributes.apply { screenBrightness = normalBrightness }
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }

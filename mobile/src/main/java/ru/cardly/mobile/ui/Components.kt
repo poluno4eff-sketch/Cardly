@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -34,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,18 +51,23 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HeaderButton(icon: ImageVector, description: String, highlighted: Boolean = false, onClick: () -> Unit) {
     Box(
-        Modifier.size(42.dp).clip(CircleShape)
-            .then(
-                if (highlighted) Modifier.background(Brand.gradient)
-                else Modifier.background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f)),
-            )
+        Modifier.size(48.dp).clip(CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon, description, Modifier.size(23.dp),
-            tint = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground,
-        )
+        Box(
+            Modifier.size(42.dp).clip(CircleShape)
+                .then(
+                    if (highlighted) Modifier.background(Brand.gradient)
+                    else Modifier.background(MaterialTheme.colorScheme.onBackground.copy(alpha = 0.07f)),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon, description, Modifier.size(23.dp),
+                tint = if (highlighted) Color.White else MaterialTheme.colorScheme.onBackground,
+            )
+        }
     }
 }
 
@@ -236,9 +241,9 @@ fun ActionTile(icon: ImageVector, title: String, subtitle: String?, tint: Color,
 @Composable
 fun GradientPill(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(40.dp).clip(RoundedCornerShape(20.dp))
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
             .background(if (enabled) Brand.gradient else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerHighest))
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp),
+            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, color = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.SemiBold)
@@ -246,12 +251,9 @@ fun GradientPill(text: String, enabled: Boolean = true, modifier: Modifier = Mod
 }
 
 @Composable
-fun VerticalSpace(height: Int) = Spacer(Modifier.height(height.dp))
-
-@Composable
 fun ChipButton(icon: ImageVector, text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(44.dp).clip(RoundedCornerShape(14.dp))
+        modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -263,22 +265,9 @@ fun ChipButton(icon: ImageVector, text: String, modifier: Modifier = Modifier, o
 }
 
 /**
- * Отступ сверху под строку состояния и вырез камеры. Берём больший из системного отступа
- * и высоты строки состояния устройства — после возврата из камеры/сканера система иногда
- * на мгновение сообщает нулевой отступ, и шапка уезжала под строку состояния.
+ * Безопасный отступ сверху под строку состояния и вырез камеры (корректно работает и в split-screen).
  */
-@Suppress("DiscouragedApi", "InternalInsetResource")
-fun Modifier.safeTopPadding(): Modifier = composed {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val deviceStatusBar = androidx.compose.runtime.remember {
-        val id = context.resources.getIdentifier("status_bar_height", "dimen", "android")
-        if (id > 0) context.resources.getDimensionPixelSize(id) else 0
-    }
-    val insetTop = androidx.compose.foundation.layout.WindowInsets.safeDrawing.getTop(density)
-    val top = with(density) { maxOf(insetTop, deviceStatusBar).toDp() }
-    this.padding(top = top)
-}
+fun Modifier.safeTopPadding(): Modifier = this.statusBarsPadding()
 
 /** Тонкая светлая рамка вокруг фото карты/визитки — чтобы тёмная картинка не сливалась с чёрным фоном. */
 fun Modifier.photoFrame(radius: androidx.compose.ui.unit.Dp): Modifier = composed {

@@ -1,5 +1,6 @@
 package ru.cardly.mobile.business
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -18,7 +19,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,19 +37,24 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,15 +78,15 @@ import ru.cardly.mobile.data.CardImages
 import ru.cardly.mobile.data.rememberImage
 import ru.cardly.mobile.home.CARD_RATIO
 import ru.cardly.mobile.scan.rememberDocumentScanner
-import ru.cardly.mobile.scan.rememberImagePicker
-import ru.cardly.mobile.ui.photoFrame
-import ru.cardly.mobile.ui.safeTopPadding
+import ru.cardly.mobile.scan.rememberPhotoPicker
 import ru.cardly.mobile.ui.Brand
 import ru.cardly.mobile.ui.CardlyField
+import ru.cardly.mobile.ui.CardlyMenu
 import ru.cardly.mobile.ui.ChipButton
 import ru.cardly.mobile.ui.GradientPill
-import ru.cardly.mobile.ui.Panel
-import ru.cardly.mobile.ui.PanelSwitch
+import ru.cardly.mobile.ui.MenuRow
+import ru.cardly.mobile.ui.photoFrame
+import ru.cardly.mobile.ui.safeTopPadding
 
 data class ContactDraft(
     val source: BusinessCard? = null,
@@ -94,7 +102,8 @@ data class ContactDraft(
     val favorite: Boolean = source?.favorite ?: false,
     val stagedFront: String? = null,
     val stagedBack: String? = null,
-    /** Нужно ли распознать текст на новых фото при открытии редактора. */
+    val removeFront: Boolean = false,
+    val removeBack: Boolean = false,
     val recognize: Boolean = false,
 ) {
     fun applying(contact: ParsedContact, raw: String): ContactDraft = copy(
@@ -110,29 +119,115 @@ data class ContactDraft(
     )
 
     val hasContent: Boolean
-        get() = listOf(fullName, company, position, address).any(String::isNotBlank) ||
-            phones.any(String::isNotBlank) || emails.any(String::isNotBlank) || stagedFront != null || source?.frontImagePath != null
+        get() = listOf(fullName, company, position, address, note).any(String::isNotBlank) ||
+            phones.any(String::isNotBlank) || emails.any(String::isNotBlank) ||
+            websites.any(String::isNotBlank) || frontPath != null || backPath != null
+
+    val frontPath: String? get() = stagedFront ?: source?.frontImagePath?.takeUnless { removeFront }
+    val backPath: String? get() = stagedBack ?: source?.backImagePath?.takeUnless { removeBack }
 }
 
 /** Проверка и правка распознанной визитки. */
 @Composable
 fun BusinessEditorScreen(
+    saving: Boolean,
     initial: ContactDraft,
     onClose: () -> Unit,
     onSave: (ContactDraft) -> Unit,
-    onDelete: ((BusinessCard) -> Unit)?,
+    onDelete: ((BusinessCard, List<String?>) -> Unit)?,
+    resolvedSource: BusinessCard? = initial.source,
+    sourceLoading: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var draft by remember { mutableStateOf(initial) }
-    var recognizing by remember { mutableStateOf(false) }
-
-    fun close() {
-        CardImages.delete(draft.stagedFront); CardImages.delete(draft.stagedBack); onClose()
+    val latestSource by rememberUpdatedState(resolvedSource)
+    val restoredFlag = remember { booleanArrayOf(false) }
+    val saver = remember {
+        Saver<ContactDraft, List<Any?>>(
+            save = { d ->
+                listOf(
+                    d.fullName, d.company, d.position, ArrayList(d.phones), ArrayList(d.emails),
+                    ArrayList(d.websites), d.address, d.note, d.rawText, d.favorite,
+                    d.stagedFront, d.stagedBack, d.removeFront, d.removeBack,
+                )
+            },
+            restore = { l ->
+                restoredFlag[0] = true
+                @Suppress("UNCHECKED_CAST")
+                ContactDraft(
+                    source = latestSource,
+                    fullName = l[0] as String,
+                    company = l[1] as String,
+                    position = l[2] as String,
+                    phones = (l[3] as ArrayList<String>).toList(),
+                    emails = (l[4] as ArrayList<String>).toList(),
+                    websites = (l[5] as ArrayList<String>).toList(),
+                    address = l[6] as String,
+                    note = l[7] as String,
+                    rawText = l[8] as String,
+                    favorite = l[9] as Boolean,
+                    stagedFront = l[10] as String?,
+                    stagedBack = l[11] as String?,
+                    removeFront = l[12] as Boolean,
+                    removeBack = l[13] as Boolean,
+                    recognize = false,
+                )
+            },
+        )
     }
-    BackHandler(onBack = ::close)
+    var draft by rememberSaveable(stateSaver = saver) { mutableStateOf(initial) }
+    var recognizing by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+
+    // Подхватываем исходную визитку из Room после пересоздания процесса.
+    LaunchedEffect(resolvedSource) {
+        if (resolvedSource != null && draft.source?.id != resolvedSource.id) {
+            draft = if (!restoredFlag[0] && initial.source == null) {
+                ContactDraft(source = resolvedSource)
+            } else {
+                draft.copy(source = resolvedSource)
+            }
+        }
+    }
+    LaunchedEffect(Unit) {
+        val checkFront = draft.stagedFront
+        val checkBack = draft.stagedBack
+        if (checkFront != null || checkBack != null) {
+            val (frontOk, backOk) = withContext(Dispatchers.IO) {
+                (checkFront == null || File(checkFront).isFile) to (checkBack == null || File(checkBack).isFile)
+            }
+            if (!frontOk || !backOk) {
+                draft = draft.copy(
+                    stagedFront = if (frontOk) draft.stagedFront else null,
+                    stagedBack = if (backOk) draft.stagedBack else null,
+                )
+            }
+        }
+    }
+
+    val baseline = remember(initial, resolvedSource) {
+        if (initial.source == null && resolvedSource != null) ContactDraft(source = resolvedSource) else initial
+    }
+    val dirty = draft.copy(recognize = false) != baseline.copy(recognize = false)
+
+    fun discardAndClose() {
+        val f = draft.stagedFront
+        val b = draft.stagedBack
+        scope.launch(Dispatchers.IO) {
+            CardImages.delete(f)
+            CardImages.delete(b)
+        }
+        onClose()
+    }
+
+    fun requestClose() {
+        if (saving) return
+        if (dirty) confirmDiscard = true else discardAndClose()
+    }
+    BackHandler(onBack = ::requestClose)
 
     fun recognize(paths: List<String>) {
+        if (paths.isEmpty()) return
         recognizing = true
         scope.launch {
             val result = runCatching { BusinessCardOcr.recognize(context, paths) }.getOrNull()
@@ -151,31 +246,76 @@ fun BusinessEditorScreen(
         }
     }
 
-    fun setImages(uris: List<android.net.Uri>) {
+    val sides = rememberPagerState { 2 }
+    var addBackMenu by remember { mutableStateOf(false) }
+    var target by rememberSaveable { mutableIntStateOf(0) }
+
+    fun setImages(uris: List<Uri>) {
+        val side = target
         scope.launch {
             val staged = withContext(Dispatchers.IO) { uris.take(2).mapNotNull { CardImages.stage(context, it, 2200) } }
             if (staged.isEmpty()) return@launch
-            CardImages.delete(draft.stagedFront); CardImages.delete(draft.stagedBack)
-            draft = draft.copy(stagedFront = staged[0], stagedBack = staged.getOrNull(1))
+            val oldFront = draft.stagedFront
+            val oldBack = draft.stagedBack
+            draft = if (side == 1) {
+                if (oldBack != null) launch(Dispatchers.IO) { CardImages.delete(oldBack) }
+                draft.copy(stagedBack = staged[0], removeBack = false)
+            } else {
+                if (oldFront != null) launch(Dispatchers.IO) { CardImages.delete(oldFront) }
+                if (staged.size >= 2) {
+                    if (oldBack != null) launch(Dispatchers.IO) { CardImages.delete(oldBack) }
+                    draft.copy(stagedFront = staged[0], removeFront = false, stagedBack = staged[1], removeBack = false)
+                } else draft.copy(stagedFront = staged[0], removeFront = false)
+            }
+            if (side == 1 || staged.size >= 2) sides.animateScrollToPage(if (side == 1) 1 else 0)
             recognize(staged)
         }
     }
     val camera = rememberDocumentScanner(pages = 2) { setImages(it) }
-    val gallery = rememberImagePicker { setImages(listOf(it)) }
+    val gallery = rememberPhotoPicker { setImages(listOf(it)) }
+    fun takePhoto(side: Int, fromCamera: Boolean) { target = side; if (fromCamera) camera() else gallery() }
 
-    val front by rememberImage(draft.stagedFront ?: draft.source?.frontImagePath, 1080)
-    val back by rememberImage(draft.stagedBack ?: draft.source?.backImagePath.takeIf { draft.stagedFront == null }, 720)
+    /** Убрать открытую сторону (работает и для единственного лицевого фото). */
+    fun removeSide(side: Int) {
+        scope.launch {
+            if (side == 1) {
+                val oldBack = draft.stagedBack
+                if (oldBack != null) withContext(Dispatchers.IO) { CardImages.delete(oldBack) }
+                draft = draft.copy(stagedBack = null, removeBack = true)
+            } else {
+                val back = draft.backPath
+                val oldFront = draft.stagedFront
+                if (oldFront != null) withContext(Dispatchers.IO) { CardImages.delete(oldFront) }
+                if (back != null) {
+                    val moved = if (draft.stagedBack != null) draft.stagedBack else withContext(Dispatchers.IO) {
+                        File(back).takeIf { it.isFile }?.let { CardImages.stage(context, Uri.fromFile(it), 2200) }
+                    }
+                    draft = draft.copy(stagedFront = moved, removeFront = moved == null, stagedBack = null, removeBack = true)
+                } else {
+                    draft = draft.copy(stagedFront = null, removeFront = true)
+                }
+            }
+            sides.scrollToPage(0)
+        }
+    }
+
+    val front by rememberImage(draft.frontPath, 1080)
+    val back by rememberImage(draft.backPath, 1080)
+    val twoSides = front != null && back != null
+    val hasAnyPhoto = draft.frontPath != null || draft.backPath != null
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::close) { Icon(Icons.Filled.Close, "Закрыть") }
+            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, "Закрыть") }
             Text(if (draft.source == null) "Новая визитка" else "Визитка", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            GradientPill("Сохранить", enabled = draft.hasContent && !recognizing, modifier = Modifier.padding(end = 8.dp)) {
-                onSave(draft.copy(
-                    phones = draft.phones.map(String::trim).filter(String::isNotEmpty),
-                    emails = draft.emails.map(String::trim).filter(String::isNotEmpty),
-                    websites = draft.websites.map(String::trim).filter(String::isNotEmpty),
-                ))
+            GradientPill("Сохранить", enabled = !saving && !sourceLoading && draft.hasContent && !recognizing, modifier = Modifier.padding(end = 8.dp)) {
+                onSave(
+                    draft.copy(
+                        phones = draft.phones.map(String::trim).filter(String::isNotEmpty),
+                        emails = draft.emails.map(String::trim).filter(String::isNotEmpty),
+                        websites = draft.websites.map(String::trim).filter(String::isNotEmpty),
+                    ),
+                )
             }
         }
 
@@ -183,14 +323,14 @@ fun BusinessEditorScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HorizontalPager(state = sides, userScrollEnabled = twoSides, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
+                val bitmap = if (page == 0) front else back
                 Box(
-                    Modifier.weight(if (back != null) 2f else 1f).aspectRatio(CARD_RATIO).clip(RoundedCornerShape(18.dp)).photoFrame(18.dp)
+                    Modifier.fillMaxWidth().aspectRatio(CARD_RATIO).clip(RoundedCornerShape(18.dp)).photoFrame(18.dp)
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
-                    val bitmap = front
-                    if (bitmap != null) Image(bitmap.asImageBitmap(), "Лицевая сторона", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (bitmap != null) Image(bitmap.asImageBitmap(), if (page == 0) "Лицевая сторона" else "Обратная сторона", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.DocumentScanner, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Фото визитки", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
@@ -202,17 +342,68 @@ fun BusinessEditorScreen(
                         }
                     }
                 }
-                back?.let { bitmap ->
-                    Image(
-                        bitmap.asImageBitmap(), "Обратная сторона",
-                        Modifier.weight(1f).aspectRatio(CARD_RATIO).clip(RoundedCornerShape(14.dp)),
-                        contentScale = ContentScale.Crop,
-                    )
+            }
+            if (twoSides) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                repeat(2) { index ->
+                    Box(
+                        Modifier.padding(horizontal = 4.dp).size(32.dp).clip(RoundedCornerShape(16.dp))
+                            .clickable { scope.launch { sides.animateScrollToPage(index) } },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(if (sides.currentPage == index) 9.dp else 7.dp).clip(RoundedCornerShape(50))
+                                .background(
+                                    if (sides.currentPage == index) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                ),
+                        )
+                    }
+                }
+                Text(
+                    if (sides.currentPage == 0) "Лицевая сторона" else "Обратная сторона",
+                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val side = if (twoSides) sides.currentPage else 0
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ChipButton(Icons.Filled.DocumentScanner, "Камера", Modifier.weight(1f)) { takePhoto(side, fromCamera = true) }
+                ChipButton(Icons.Filled.Image, "Галерея", Modifier.weight(1f)) { takePhoto(side, fromCamera = false) }
+                if (if (side == 0) front != null else back != null) {
+                    IconButton(onClick = { removeSide(side) }, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Filled.Delete, "Убрать эту сторону", tint = Brand.danger)
+                    }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChipButton(Icons.Filled.DocumentScanner, "Камера", Modifier.weight(1f)) { camera() }
-                ChipButton(Icons.Filled.Image, "Галерея", Modifier.weight(1f)) { gallery() }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (front != null && back == null) Box {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp)).clickable { addBackMenu = true }.padding(horizontal = 6.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("Добавить обратную сторону", Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                    }
+                    CardlyMenu(addBackMenu, { addBackMenu = false }) {
+                        MenuRow("Камера", Icons.Filled.DocumentScanner) { addBackMenu = false; takePhoto(1, fromCamera = true) }
+                        MenuRow("Галерея", Icons.Filled.Image) { addBackMenu = false; takePhoto(1, fromCamera = false) }
+                    }
+                } else Spacer(Modifier.height(1.dp))
+
+                if (hasAnyPhoto && !recognizing) {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp))
+                            .clickable { recognize(listOfNotNull(draft.frontPath, draft.backPath)) }
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.AutoAwesome, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("Распознать", Modifier.padding(start = 5.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
+                }
             }
             if (!recognizing && draft.rawText.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = Brand.cyan)
@@ -232,7 +423,9 @@ fun BusinessEditorScreen(
 
             if (draft.source != null && onDelete != null) {
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { onDelete(draft.source!!) }.padding(14.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .clickable { onDelete(draft.source!!, listOf(draft.stagedFront, draft.stagedBack)) }
+                        .padding(14.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.Delete, null, tint = Brand.danger)
@@ -242,6 +435,15 @@ fun BusinessEditorScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+
+    if (confirmDiscard) AlertDialog(
+        onDismissRequest = { confirmDiscard = false },
+        title = { Text("Несохранённые изменения") },
+        text = { Text("Закрыть редактор без сохранения?") },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text("Закрыть", color = Brand.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Остаться") } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    )
 }
 
 @Composable
@@ -259,7 +461,7 @@ private fun ListFields(label: String, icon: ImageVector, values: List<String>, k
         )
     }
     if (items.last().isNotBlank()) Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).clickable { onChange(items + "") }.padding(horizontal = 8.dp, vertical = 4.dp),
+        Modifier.clip(RoundedCornerShape(12.dp)).clickable { onChange(items + "") }.padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
