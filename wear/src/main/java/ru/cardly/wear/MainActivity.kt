@@ -242,6 +242,7 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
     var settingsSubOpen by remember { mutableStateOf(false) }
     var openCardIdRequest by remember { mutableStateOf<String?>(null) }
     var openCardNonce by remember { mutableIntStateOf(0) }
+    var closeCardNonce by remember { mutableIntStateOf(0) }
     var restartKey by remember { mutableIntStateOf(0) }
 
     // Фоновое дотягивание уже опубликованного каталога и обложки оплаты сразу при запуске приложения
@@ -311,7 +312,7 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
             // На экране штрихкода по истечении таймера закрываем карту, а не всё приложение.
             cardOpen = false
             openCardIdRequest = null
-            openCardNonce++
+            closeCardNonce++
         }
     }
 
@@ -355,6 +356,7 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
                     resetSignal = request.nonce,
                     openCardId = openCardIdRequest,
                     openCardNonce = openCardNonce,
+                    closeCardNonce = closeCardNonce,
                     onOpenCardConsumed = { openCardIdRequest = null },
                     onDetailChanged = { cardOpen = it },
                     onActivity = { if (timedState) restartKey++ },
@@ -394,6 +396,7 @@ private fun WearHome(
     resetSignal: Int,
     openCardId: String?,
     openCardNonce: Int,
+    closeCardNonce: Int,
     onOpenCardConsumed: () -> Unit,
     onDetailChanged: (Boolean) -> Unit,
     onActivity: () -> Unit,
@@ -410,6 +413,9 @@ private fun WearHome(
 
     LaunchedEffect(resetSignal) {
         if (openCardId.isNullOrBlank()) selected = null
+    }
+    LaunchedEffect(closeCardNonce) {
+        if (closeCardNonce > 0) selected = null
     }
     LaunchedEffect(openCardNonce, cards) {
         if (!openCardId.isNullOrBlank()) {

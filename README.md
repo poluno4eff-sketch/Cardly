@@ -47,13 +47,13 @@
 ### Installing on Wear OS
 The Wear OS companion APK is **embedded directly inside the phone app**:
 1. Install Cardly on your Android phone.
-2. Open **Settings → Wear OS Watch → Save watch APK** — it saves `Cardly-0.4.3-watch.apk` to your phone's **Downloads** folder.
+2. Open **Settings → Wear OS Watch → Save watch APK** — it saves `Cardly-0.4.4-watch.apk` to your phone's **Downloads** folder.
 3. Sideload it to your watch using your preferred tool (WearLoad, Bugjaeger, Wear Installer, ADB, etc.).
 4. Tap **Sync watch** in Cardly Settings — your loyalty cards sync automatically over Wear OS Data Layer (no cloud or internet needed).
 
 ---
 
-## Features (v0.4.3)
+## Features (v0.4.4)
 
 ### Phone (Android 8.0+, arm64-v8a)
 - **Loyalty & membership cards:** fast camera barcode/QR scanner, extract codes from photos/screenshots, manual entry, custom card covers with built-in perspective crop, front & back card photos, custom manual sort order, instant search, max brightness & optional NFC protection while scanning.
