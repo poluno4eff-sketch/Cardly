@@ -68,7 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ru.cardly.mobile.BuildConfig
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import ru.cardly.mobile.data.EmbeddedWatchApk
 import ru.cardly.mobile.ui.safeTopPadding
 import ru.cardly.mobile.ui.AppSettings
@@ -114,10 +115,10 @@ fun SettingsScreen(
             savingWatchApk = false
             if (ok) {
                 val fileName = EmbeddedWatchApk.fileName(version)
-                savedWatchStatus = "Сохранено: $fileName"
-                Toast.makeText(context, "APK для часов сохранён", Toast.LENGTH_LONG).show()
+                savedWatchStatus = context.getString(R.string.settings_save_watch_apk_saved, fileName)
+                Toast.makeText(context, context.getString(R.string.settings_save_watch_apk_toast_saved_short), Toast.LENGTH_LONG).show()
             } else {
-                Toast.makeText(context, "Не удалось сохранить APK для часов", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.settings_save_watch_apk_toast_failed), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -128,17 +129,10 @@ fun SettingsScreen(
     }
     if (licensesOpen) androidx.compose.material3.AlertDialog(
         onDismissRequest = { licensesOpen = false },
-        title = { Text("Лицензии") },
+        title = { Text(stringResource(R.string.settings_licenses_title)) },
         text = {
             Text(
-                "Cardly $version — by Alex (poluno4eff).\n" +
-                    "Свободная программа, GNU GPL v3. Распространяется «как есть».\n\n" +
-                    "Экран оплаты и дизайны карт на часах — Mir Pay Wallet (the-dise), GPL-3.0.\n" +
-                    "Распознавание текста — Tesseract, Leptonica (Apache 2.0).\n" +
-                    "Штрихкоды — ZXing (Apache 2.0).\n" +
-                    "Шрифт логотипа — Pirata One (SIL OFL 1.1).\n" +
-                    "AndroidX, Compose, Room, Kotlin — Apache 2.0.\n" +
-                    "Сканеры кодов и документов — Google ML Kit.",
+                stringResource(R.string.settings_licenses_body, version),
                 fontSize = 14.sp,
             )
         },
@@ -148,62 +142,64 @@ fun SettingsScreen(
                 runCatching {
                     context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/poluno4eff-sketch/Cardly")))
                 }
-            }) { Text("Исходный код") }
+            }) { Text(stringResource(R.string.settings_source_code)) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { licensesOpen = false }) { Text("Закрыть") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { licensesOpen = false }) { Text(stringResource(R.string.common_close)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
     BackHandler(onBack = onBack)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
-            Text("Настройки", style = MaterialTheme.typography.headlineMedium)
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
+            Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            SectionTitle("Внешний вид")
+            SectionTitle(stringResource(R.string.settings_section_appearance))
             Panel {
                 Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeChoice(Icons.Filled.SettingsBrightness, "Как в системе", settings.themeMode == ThemeMode.SYSTEM, Modifier.weight(1f)) {
+                    ThemeChoice(Icons.Filled.SettingsBrightness, stringResource(R.string.settings_theme_system), settings.themeMode == ThemeMode.SYSTEM, Modifier.weight(1f)) {
                         onChange(settings.copy(themeMode = ThemeMode.SYSTEM))
                     }
-                    ThemeChoice(Icons.Filled.LightMode, "Светлая", settings.themeMode == ThemeMode.LIGHT, Modifier.weight(1f)) {
+                    ThemeChoice(Icons.Filled.LightMode, stringResource(R.string.settings_theme_light), settings.themeMode == ThemeMode.LIGHT, Modifier.weight(1f)) {
                         onChange(settings.copy(themeMode = ThemeMode.LIGHT))
                     }
-                    ThemeChoice(Icons.Filled.DarkMode, "Тёмная", settings.themeMode == ThemeMode.DARK, Modifier.weight(1f)) {
+                    ThemeChoice(Icons.Filled.DarkMode, stringResource(R.string.settings_theme_dark), settings.themeMode == ThemeMode.DARK, Modifier.weight(1f)) {
                         onChange(settings.copy(themeMode = ThemeMode.DARK))
                     }
                 }
                 PanelDivider()
                 PanelSwitch(
                     Icons.Filled.Contrast, Color(0xFF9AA4B5),
-                    "Чёрный фон",
-                    if (isDarkEffective) "AMOLED для тёмной темы и часов" else "Применится в тёмной теме и на часах",
+                    stringResource(R.string.settings_amoled_title),
+                    stringResource(if (isDarkEffective) R.string.settings_amoled_sub_dark else R.string.settings_amoled_sub_light),
                     settings.amoled,
                 ) {
                     onChange(settings.copy(amoled = it))
                 }
                 PanelDivider()
-                PanelSwitch(Icons.Filled.ScreenLockPortrait, Brand.cyan, "Только вертикально", null, settings.lockPortrait) {
+                PanelSwitch(Icons.Filled.ScreenLockPortrait, Brand.cyan, stringResource(R.string.settings_lock_portrait), null, settings.lockPortrait) {
                     onChange(settings.copy(lockPortrait = it))
                 }
             }
 
-            SectionTitle("Показ карты")
+            SectionTitle(stringResource(R.string.settings_section_card_display))
             Panel {
-                PanelSwitch(Icons.Filled.Image, Brand.violet, "Фото карты над кодом", null, settings.showCardImage) {
+                PanelSwitch(Icons.Filled.Image, Brand.violet, stringResource(R.string.settings_show_card_image), null, settings.showCardImage) {
                     onChange(settings.copy(showCardImage = it))
                 }
                 PanelDivider()
-                PanelSwitch(Icons.Filled.WbSunny, Color(0xFFFFB020), "Максимальная яркость", null, settings.maximumBrightness) {
+                PanelSwitch(Icons.Filled.WbSunny, Color(0xFFFFB020), stringResource(R.string.settings_max_brightness), null, settings.maximumBrightness) {
                     onChange(settings.copy(maximumBrightness = it))
                 }
                 PanelDivider()
-                PanelRow(Icons.Filled.Brightness6, Color(0xFF4CC9F0), "Экран не гаснет, минут", null, trailing = null)
+                PanelRow(Icons.Filled.Brightness6, Color(0xFF4CC9F0), stringResource(R.string.settings_keep_screen_title), null, trailing = null)
                 Row(
                     Modifier.fillMaxWidth().padding(start = 64.dp, end = 14.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf(0 to "Выкл", 1 to "1", 3 to "3", 5 to "5", -1 to "Всегда").forEach { (minutes, title) ->
+                    val offLabel = stringResource(R.string.settings_off)
+                    val alwaysLabel = stringResource(R.string.settings_always)
+                    listOf(0 to offLabel, 1 to "1", 3 to "3", 5 to "5", -1 to alwaysLabel).forEach { (minutes, title) ->
                         val selected = settings.keepScreenMinutes == minutes
                         Box(
                             Modifier.weight(if (minutes == 0 || minutes == -1) 1.6f else 1f).height(44.dp).clip(RoundedCornerShape(12.dp))
@@ -216,23 +212,23 @@ fun SettingsScreen(
                     }
                 }
                 PanelDivider()
-                PanelSwitch(Icons.Filled.Nfc, Brand.danger, "Отключать NFC при показе карты", null, settings.nfcProtection) {
+                PanelSwitch(Icons.Filled.Nfc, Brand.danger, stringResource(R.string.settings_nfc_protection), null, settings.nfcProtection) {
                     onChange(settings.copy(nfcProtection = it))
                 }
                 PanelDivider()
-                PanelSwitch(Icons.Filled.SwapHoriz, Brand.cyan, "Стрелки переключения карт", null, settings.cardSwitcher) {
+                PanelSwitch(Icons.Filled.SwapHoriz, Brand.cyan, stringResource(R.string.settings_card_switcher), null, settings.cardSwitcher) {
                     onChange(settings.copy(cardSwitcher = it))
                 }
             }
 
-            SectionTitle("Часы Wear OS")
+            SectionTitle(stringResource(R.string.settings_section_wear))
             Panel {
-                PanelRow(Icons.Filled.Watch, Brand.blue, "Синхронизировать часы", watchStatus ?: "Только скидочные карты", onClick = onSync, trailing = {
+                PanelRow(Icons.Filled.Watch, Brand.blue, stringResource(R.string.settings_sync_watch), watchStatus ?: stringResource(R.string.settings_sync_only_loyalty), onClick = onSync, trailing = {
                     Icon(Icons.Filled.Sync, null, tint = MaterialTheme.colorScheme.primary)
                 })
                 PanelDivider()
                 Box {
-                    PanelRow(Icons.Filled.CreditCard, Brand.violet, "Карта оплаты на часах", if (payCardPath == null) "Дизайн выбирается на часах" else "Своя картинка", onClick = { payMenu = true }, trailing = {
+                    PanelRow(Icons.Filled.CreditCard, Brand.violet, stringResource(R.string.settings_pay_card_title), stringResource(if (payCardPath == null) R.string.settings_pay_card_default else R.string.settings_pay_card_custom), onClick = { payMenu = true }, trailing = {
                         val preview by ru.cardly.mobile.data.rememberImage(payCardPath, 240)
                         preview?.let {
                             androidx.compose.foundation.Image(
@@ -243,71 +239,73 @@ fun SettingsScreen(
                         } ?: Icon(Icons.Filled.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     })
                     ru.cardly.mobile.ui.CardlyMenu(payMenu, { payMenu = false }) {
-                        ru.cardly.mobile.ui.MenuRow("Сфотографировать карту", Icons.Filled.CameraAlt) { payMenu = false; onPayCardCamera() }
-                        ru.cardly.mobile.ui.MenuRow("Картинка из галереи", Icons.Filled.Image) { payMenu = false; onPayCardGallery() }
-                        if (payCardPath != null) ru.cardly.mobile.ui.MenuRow("Убрать свою картинку", Icons.Filled.Delete, danger = true) { payMenu = false; onPayCardRemove() }
+                        ru.cardly.mobile.ui.MenuRow(stringResource(R.string.settings_pay_card_take_photo), Icons.Filled.CameraAlt) { payMenu = false; onPayCardCamera() }
+                        ru.cardly.mobile.ui.MenuRow(stringResource(R.string.settings_pay_card_gallery), Icons.Filled.Image) { payMenu = false; onPayCardGallery() }
+                        if (payCardPath != null) ru.cardly.mobile.ui.MenuRow(stringResource(R.string.settings_pay_card_remove), Icons.Filled.Delete, danger = true) { payMenu = false; onPayCardRemove() }
                     }
                 }
-                if (BuildConfig.PUBLIC_EDITION) {
-                    PanelDivider()
-                    PanelRow(
-                        icon = Icons.Filled.Download,
-                        tint = Brand.cyan,
-                        title = "Сохранить APK для часов",
-                        subtitle = when {
-                            savingWatchApk -> "Сохранение…"
-                            savedWatchStatus != null -> savedWatchStatus
-                            else -> "В папку «Загрузки» · Wear OS 3+"
-                        },
-                        onClick = if (savingWatchApk) null else ({
-                            savingWatchApk = true
-                            scope.launch {
-                                when (val result = EmbeddedWatchApk.saveToDownloads(context, version)) {
-                                    is EmbeddedWatchApk.SaveResult.Saved -> {
-                                        savingWatchApk = false
-                                        savedWatchStatus = "В «Загрузках»: ${result.fileName}"
-                                        Toast.makeText(
-                                            context,
-                                            "Сохранено в «Загрузки»: ${result.fileName}",
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    }
+                PanelDivider()
+                PanelRow(
+                    icon = Icons.Filled.Download,
+                    tint = Brand.cyan,
+                    title = stringResource(R.string.settings_save_watch_apk),
+                    subtitle = when {
+                        savingWatchApk -> stringResource(R.string.settings_save_watch_apk_saving)
+                        savedWatchStatus != null -> savedWatchStatus
+                        else -> stringResource(R.string.settings_save_watch_apk_default)
+                    },
+                    onClick = if (savingWatchApk) null else ({
+                        savingWatchApk = true
+                        scope.launch {
+                            when (val result = EmbeddedWatchApk.saveToDownloads(context, version)) {
+                                is EmbeddedWatchApk.SaveResult.Saved -> {
+                                    savingWatchApk = false
+                                    savedWatchStatus = context.getString(R.string.settings_save_watch_apk_in_downloads, result.fileName)
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.settings_save_watch_apk_toast_saved, result.fileName),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
 
-                                    is EmbeddedWatchApk.SaveResult.NeedsDocumentPicker -> {
-                                        savingWatchApk = false
-                                        watchApkSaveLauncher.launch(result.fileName)
-                                    }
+                                is EmbeddedWatchApk.SaveResult.NeedsDocumentPicker -> {
+                                    savingWatchApk = false
+                                    watchApkSaveLauncher.launch(result.fileName)
+                                }
 
-                                    is EmbeddedWatchApk.SaveResult.Error -> {
-                                        savingWatchApk = false
-                                        Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
-                                    }
+                                is EmbeddedWatchApk.SaveResult.Error -> {
+                                    savingWatchApk = false
+                                    Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
                                 }
                             }
-                        }),
-                        trailing = {
-                            if (savingWatchApk) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            } else {
-                                Icon(Icons.Filled.Download, null, tint = MaterialTheme.colorScheme.primary)
-                            }
-                        },
-                    )
-                }
+                        }
+                    }),
+                    trailing = {
+                        if (savingWatchApk) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            Icon(Icons.Filled.Download, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    },
+                )
             }
 
-            SectionTitle("Резервные копии")
+            SectionTitle(stringResource(R.string.settings_section_backups))
             Panel {
-                PanelRow(Icons.Filled.Schedule, Color(0xFF2ECC71), "Автокопия", backupStatus, trailing = null)
+                PanelRow(Icons.Filled.Schedule, Color(0xFF2ECC71), stringResource(R.string.settings_auto_backup), backupStatus, trailing = null)
                 Row(
                     Modifier.fillMaxWidth().padding(start = 64.dp, end = 14.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    listOf(0 to "Выкл", 1 to "Каждый день", 7 to "Раз в неделю").forEach { (days, title) ->
+                    listOf(
+                        0 to stringResource(R.string.settings_off),
+                        1 to stringResource(R.string.settings_auto_daily),
+                        7 to stringResource(R.string.settings_auto_weekly),
+                    ).forEach { (days, title) ->
                         val selected = settings.autoBackupDays == days
                         Box(
                             Modifier.weight(if (days == 0) 0.8f else 1.3f).height(44.dp).clip(RoundedCornerShape(12.dp))
@@ -320,30 +318,30 @@ fun SettingsScreen(
                     }
                 }
                 PanelDivider()
-                PanelRow(Icons.Filled.Folder, Color(0xFFFFB020), "Папка копий", backupFolder, onClick = onPickBackupFolder)
+                PanelRow(Icons.Filled.Folder, Color(0xFFFFB020), stringResource(R.string.settings_backup_folder), backupFolder, onClick = onPickBackupFolder)
                 PanelDivider()
-                PanelRow(Icons.Filled.Save, Color(0xFF2ECC71), "Сохранить копию", null, onClick = onExport)
+                PanelRow(Icons.Filled.Save, Color(0xFF2ECC71), stringResource(R.string.settings_backup_export), null, onClick = onExport)
                 PanelDivider()
-                PanelRow(Icons.Filled.Restore, Color(0xFFFF8A3D), "Восстановить из копии", null, onClick = onImport)
+                PanelRow(Icons.Filled.Restore, Color(0xFFFF8A3D), stringResource(R.string.settings_backup_import), null, onClick = onImport)
             }
 
-            SectionTitle("О проекте")
+            SectionTitle(stringResource(R.string.settings_section_about))
             Panel {
                 PanelRow(
                     icon = Icons.Filled.Favorite,
                     tint = Color(0xFFFF6B81),
-                    title = "Поддержать автора",
-                    subtitle = "Угостить кофе · CloudTips",
+                    title = stringResource(R.string.settings_support_title),
+                    subtitle = stringResource(R.string.settings_support_sub_en),
                     onClick = {
                         runCatching {
                             context.startActivity(
                                 android.content.Intent(
                                     android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://pay.cloudtips.ru/p/29909eac"),
+                                    android.net.Uri.parse("https://github.com/poluno4eff-sketch/Cardly#support"),
                                 ),
                             )
                         }.onFailure {
-                            Toast.makeText(context, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.settings_browser_failed), Toast.LENGTH_SHORT).show()
                         }
                     },
                 )
@@ -360,7 +358,7 @@ fun SettingsScreen(
                     "poluno4eff", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:poluno4eff@mail.ru")))
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:poluno4eff@gmail.com")))
                         }
                     }.padding(horizontal = 8.dp, vertical = 2.dp),
                 )

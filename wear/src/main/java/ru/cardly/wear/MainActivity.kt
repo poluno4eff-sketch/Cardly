@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -464,7 +465,7 @@ private fun WearHome(
         if (loaded == null) {
             Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
                 BasicText(
-                    "Загрузка…",
+                    stringResource(R.string.wear_loading),
                     style = TextStyle(color = Color.White.copy(alpha = 0.65f), fontSize = 13.sp),
                 )
             }
@@ -472,7 +473,7 @@ private fun WearHome(
             Box(Modifier.fillMaxSize().background(background).padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     BasicText(
-                        "Карты появятся после синхронизации с телефоном",
+                        stringResource(R.string.wear_empty_cards),
                         style = TextStyle(color = Color.White.copy(alpha = 0.78f), textAlign = TextAlign.Center, fontSize = 13.sp),
                     )
                     Box(
@@ -489,7 +490,7 @@ private fun WearHome(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         BasicText(
-                            if (refreshing) "Поиск…" else "Обновить",
+                            stringResource(if (refreshing) R.string.wear_searching else R.string.wear_refresh),
                             style = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
                         )
                     }
@@ -790,7 +791,7 @@ private fun WearCardRow(card: Card, modifier: Modifier = Modifier, onClick: () -
     ) {
         if (image != null) {
             Image(
-                image.asImageBitmap(), "Изображение карты ${card.name}",
+                image.asImageBitmap(), stringResource(R.string.wear_card_image_desc, card.name),
                 Modifier.size(width = 44.dp, height = 28.dp).clip(RoundedCornerShape(7.dp))
                     .border(1.2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(7.dp)),
                 contentScale = ContentScale.Crop,
@@ -876,7 +877,7 @@ private fun WearCardDetail(
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 BasicText(
-                    "Откройте карту на телефоне", Modifier.widthIn(max = screen * 0.66f).padding(top = 5.dp),
+                    stringResource(R.string.wear_open_on_phone), Modifier.widthIn(max = screen * 0.66f).padding(top = 5.dp),
                     style = TextStyle(color = Color.DarkGray, fontSize = 12.sp, textAlign = TextAlign.Center),
                 )
             }
@@ -893,7 +894,7 @@ private fun WearCardDetail(
                 }
                 if (!square && !denseLinear && screen >= 210.dp && thumb != null) {
                     Image(
-                        thumb!!.bitmap.asImageBitmap(), "Карта ${card.name}",
+                        thumb!!.bitmap.asImageBitmap(), stringResource(R.string.wear_card_desc, card.name),
                         Modifier.padding(bottom = 2.dp).size(width = 36.dp, height = 22.dp).clip(RoundedCornerShape(5.dp)),
                         contentScale = ContentScale.Crop,
                     )
@@ -905,7 +906,7 @@ private fun WearCardDetail(
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Image(
-                    bitmap.asImageBitmap(), "Код карты ${card.name}",
+                    bitmap.asImageBitmap(), stringResource(R.string.wear_card_code_desc, card.name),
                     Modifier.size(width = codeWidth, height = codeHeight),
                     contentScale = ContentScale.Fit,
                     filterQuality = if (bitmap.width > widthPx || bitmap.height > heightPx) FilterQuality.Low else FilterQuality.None,

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import ru.cardly.mobile.R
 import ru.cardly.mobile.ui.CardlyPreferences
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -74,12 +75,14 @@ object AutoBackup {
 
     /** Название выбранной папки для показа в настройках. */
     fun folderTitle(context: Context): String {
-        val folder = state(context).folderUri ?: return if (Build.VERSION.SDK_INT >= 29) "Загрузки › Cardly" else "Папка приложения › Cardly"
+        val folder = state(context).folderUri ?: return context.getString(
+            if (Build.VERSION.SDK_INT >= 29) R.string.backup_folder_downloads else R.string.backup_folder_app,
+        )
         return runCatching {
             val id = Uri.decode(DocumentsContract.getTreeDocumentId(Uri.parse(folder)))
             val path = id.substringAfter(':').trim('/').ifBlank { "Cardly" }.replace("/", " › ")
-            if (id.startsWith("primary:")) "Память › $path" else path
-        }.getOrDefault("Выбранная папка")
+            if (id.startsWith("primary:")) context.getString(R.string.backup_folder_storage, path) else path
+        }.getOrDefault(context.getString(R.string.backup_folder_selected))
     }
 
     /** Делает копию, если пора и данные менялись. Вызывать из фонового потока. */

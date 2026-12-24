@@ -1,11 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pay_accessibility_description">Открывать экран оплаты Cardly вместо Google Wallet (и при включении — вместо Samsung Wallet). Оплата проходит через выбранное в системе платёжное приложение.</string>
-    <string name="pay_complication_label">Оплата Cardly</string>
-    <string name="pay_complication_short">Оплата</string>
+    <string name="pay_accessibility_label">Cardly — Pay</string>
+    <string name="pay_accessibility_description">Open the Cardly payment screen instead of Google Wallet (and Samsung Wallet when enabled). Payment is handled by your system payment app.</string>
+    <string name="pay_complication_label">Cardly Pay</string>
+    <string name="pay_complication_short">Pay</string>
     <string name="tile_label">Cardly</string>
-    <string name="tile_description">Быстрый доступ к экрану оплаты и избранным картам</string>
-    <string name="tile_no_cards">Нет карт</string>
-    <string name="tile_open_app">Открыть Cardly</string>
-    <string name="tile_all_cards">Все карты</string>
+    <string name="tile_description">Quick access to payment screen and favorite cards</string>
+    <string name="tile_no_cards">No cards</string>
+    <string name="tile_open_app">Open Cardly</string>
+    <string name="tile_all_cards">All cards</string>
+
+    <string name="wear_loading">Loading…</string>
+    <string name="wear_empty_cards">Cards will appear after syncing with your phone</string>
+    <string name="wear_searching">Searching…</string>
+    <string name="wear_refresh">Refresh</string>
+    <string name="wear_open_on_phone">Open card on phone</string>
+    <string name="wear_card_image_desc">Card image %1$s</string>
+    <string name="wear_card_desc">Card %1$s</string>
+    <string name="wear_card_code_desc">Card barcode %1$s</string>
+
+    <string name="wear_pay_title">Pay</string>
+    <string name="wear_nfc_off">NFC is off</string>
+
+    <string name="wear_card_secret_garden">Garden</string>
+    <string name="wear_card_swiss_plum">Plum</string>
+    <string name="wear_card_light_coral">Coral</string>
+    <string name="wear_card_spiced_nectarine">Nectarine</string>
+    <string name="wear_card_stargate_shimmer">Shimmer</string>
+    <string name="wear_card_vega_violet">Violet</string>
+    <string name="wear_card_wanderlust">Wanderlust</string>
+    <string name="wear_card_custom">Custom card</string>
+
+    <string name="wear_vib_25">Gentle</string>
+    <string name="wear_vib_50">Soft</string>
+    <string name="wear_vib_75">Default</string>
+    <string name="wear_vib_100">Firm</string>
+    <string name="wear_vib_150">Brisk</string>
+    <string name="wear_vib_200">Strong</string>
+    <string name="wear_vib_300">Extreme</string>
+    <string name="wear_ms_fmt">%1$d ms</string>
+    <string name="wear_sec_fmt">%1$d s</string>
+
+    <string name="wear_settings_title">Settings</string>
+    <string name="wear_choose_card">Choose card</string>
+    <string name="wear_pay_screen">Payment screen</string>
+    <string name="wear_pay_screen_on">In swipes &amp; tile</string>
+    <string name="wear_pay_screen_off">Hidden (cards only)</string>
+    <string name="wear_start_screen">Start screen</string>
+    <string name="wear_start_cards">Loyalty cards</string>
+    <string name="wear_start_pay">Pay</string>
+    <string name="wear_pay_timer">Payment timer</string>
+    <string name="wear_timer_ring">Timer ring</string>
+    <string name="wear_pay_card">Payment card</string>
+    <string name="wear_barcode_timer">Barcode timer</string>
+    <string name="wear_barcode_timer_off">Off (manual)</string>
+    <string name="wear_hdr_vibration">Vibration</string>
+    <string name="wear_vib_edges">Start &amp; end</string>
+    <string name="wear_vib_every">Every second</string>
+    <string name="wear_vib_intensity">Intensity</string>
+    <string name="wear_hdr_pay_button">Pay button</string>
+    <string name="wear_intercept">Intercept button</string>
+    <string name="wear_intercept_on">On · accessibility</string>
+    <string name="wear_intercept_off">Off · open settings</string>
+    <string name="wear_intercept_paused">Paused · pay hidden</string>
+    <string name="wear_samsung_wallet_sub">For Galaxy Watch</string>
+    <string name="wear_hdr_sync">Sync</string>
+    <string name="wear_sync_now">Refresh now</string>
+    <string name="wear_sync_requesting">Requesting update…</string>
+    <string name="wear_sync_sent">Request sent</string>
+    <string name="wear_sync_no_phone">No phone connection</string>
+    <string name="wear_phone_nearby">Phone nearby</string>
+    <string name="wear_phone_offline">Offline</string>
+    <string name="wear_phone_checking">Checking…</string>
+    <string name="wear_sync_never">never</string>
+    <string name="wear_sync_summary">%1$s · %2$d cards · %3$s</string>
+    <string name="wear_about">About</string>
+    <string name="wear_about_body">by Alex · poluno4eff\n\nFree software\nGNU GPL v3, “as is”\n\ngithub.com/poluno4eff-sketch/Cardly\n\nPayment screen &amp; card designs:\nMir Pay Wallet (the-dise)</string>
 </resources>

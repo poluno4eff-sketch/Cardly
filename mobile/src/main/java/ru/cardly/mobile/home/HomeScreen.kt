@@ -76,7 +76,9 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -203,47 +205,47 @@ fun HomeScreen(
                 style = TextStyle(brush = Brand.titleGradient, fontSize = 36.sp, fontFamily = Brand.logoFont),
             )
             if (!reordering) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                HeaderButton(if (searchOpen) Icons.Filled.Close else Icons.Filled.Search, "Поиск") {
+                HeaderButton(if (searchOpen) Icons.Filled.Close else Icons.Filled.Search, stringResource(R.string.home_search)) {
                     searchOpen = !searchOpen
                     if (!searchOpen) query = ""
                 }
                 if (isCards) HeaderButton(
                     if (display == DisplayMode.LARGE) Icons.Filled.GridView else Icons.Filled.ViewAgenda,
-                    if (display == DisplayMode.LARGE) "Показать сеткой" else "Показать крупно",
+                    stringResource(if (display == DisplayMode.LARGE) R.string.home_view_grid else R.string.home_view_large),
                 ) {
                     val next = if (display == DisplayMode.LARGE) DisplayMode.GRID else DisplayMode.LARGE
                     onSettingsChange(settings.copy(cardsDisplay = next))
                 } else Box {
                     HeaderButton(
-                        if (display == DisplayMode.LARGE) Icons.Filled.GridView else Icons.Filled.ViewAgenda, "Вид",
+                        if (display == DisplayMode.LARGE) Icons.Filled.GridView else Icons.Filled.ViewAgenda, stringResource(R.string.home_view),
                     ) { viewMenu = true }
                     CardlyMenu(viewMenu, { viewMenu = false }) {
-                        MenuHeader("На плитке")
-                        MenuRow("Данные визитки", Icons.AutoMirrored.Filled.Notes, selected = !settings.contactsShowPhoto) {
+                        MenuHeader(stringResource(R.string.home_menu_on_tile))
+                        MenuRow(stringResource(R.string.home_menu_contact_details), Icons.AutoMirrored.Filled.Notes, selected = !settings.contactsShowPhoto) {
                             viewMenu = false; onSettingsChange(settings.copy(contactsShowPhoto = false))
                         }
-                        MenuRow("Фото визитки", Icons.Filled.Image, selected = settings.contactsShowPhoto) {
+                        MenuRow(stringResource(R.string.home_menu_contact_photo), Icons.Filled.Image, selected = settings.contactsShowPhoto) {
                             viewMenu = false; onSettingsChange(settings.copy(contactsShowPhoto = true))
                         }
-                        MenuHeader("Размер")
-                        MenuRow("Крупно", Icons.Filled.ViewAgenda, selected = display == DisplayMode.LARGE) {
+                        MenuHeader(stringResource(R.string.home_menu_size))
+                        MenuRow(stringResource(R.string.home_menu_large), Icons.Filled.ViewAgenda, selected = display == DisplayMode.LARGE) {
                             viewMenu = false; onSettingsChange(settings.copy(contactsDisplay = DisplayMode.LARGE))
                         }
-                        MenuRow("Сеткой", Icons.Filled.GridView, selected = display == DisplayMode.GRID) {
+                        MenuRow(stringResource(R.string.home_menu_grid), Icons.Filled.GridView, selected = display == DisplayMode.GRID) {
                             viewMenu = false; onSettingsChange(settings.copy(contactsDisplay = DisplayMode.GRID))
                         }
                     }
                 }
                 Box {
-                    HeaderButton(Icons.AutoMirrored.Filled.Sort, "Сортировка") { sortMenu = true }
+                    HeaderButton(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.home_sort)) { sortMenu = true }
                     CardlyMenu(sortMenu, { sortMenu = false }) {
-                        MenuHeader("Сортировка")
+                        MenuHeader(stringResource(R.string.home_sort))
                         val sortOptions = buildList {
-                            add(SortMode.FAVORITES to "Сначала избранные")
-                            if (isCards) add(SortMode.MANUAL to "Свой порядок")
-                            add(SortMode.NAME to "По названию")
-                            add(SortMode.RECENT to "Недавно открытые")
-                            add(SortMode.ADDED to "Недавно добавленные")
+                            add(SortMode.FAVORITES to stringResource(R.string.home_sort_favorites))
+                            if (isCards) add(SortMode.MANUAL to stringResource(R.string.home_sort_manual))
+                            add(SortMode.NAME to stringResource(R.string.home_sort_name))
+                            add(SortMode.RECENT to stringResource(R.string.home_sort_recent))
+                            add(SortMode.ADDED to stringResource(R.string.home_sort_added))
                         }
                         sortOptions.forEach { (mode, title) ->
                             MenuRow(title, selected = sort == mode) {
@@ -253,8 +255,8 @@ fun HomeScreen(
                             }
                         }
                         if (isCards && (cards?.size ?: 0) > 1) {
-                            MenuHeader("Порядок")
-                            MenuRow("Упорядочить вручную", Icons.AutoMirrored.Filled.Sort) {
+                            MenuHeader(stringResource(R.string.home_order_header))
+                            MenuRow(stringResource(R.string.home_reorder_manual), Icons.AutoMirrored.Filled.Sort) {
                                 sortMenu = false
                                 searchOpen = false
                                 query = ""
@@ -265,12 +267,12 @@ fun HomeScreen(
                         }
                     }
                 }
-                HeaderButton(Icons.Filled.Add, if (isCards) "Добавить карту" else "Добавить визитку", highlighted = true) { addSheet = true }
+                HeaderButton(Icons.Filled.Add, stringResource(if (isCards) R.string.home_add_card else R.string.home_add_contact), highlighted = true) { addSheet = true }
                 Box {
-                    HeaderButton(Icons.Filled.MoreVert, "Меню") { appMenu = true }
+                    HeaderButton(Icons.Filled.MoreVert, stringResource(R.string.home_menu)) { appMenu = true }
                     CardlyMenu(appMenu, { appMenu = false }) {
-                        MenuRow("Синхронизировать часы", Icons.Filled.Sync) { appMenu = false; onSync() }
-                        MenuRow("Настройки", Icons.Filled.Settings) { appMenu = false; onOpenSettings() }
+                        MenuRow(stringResource(R.string.home_sync_watch), Icons.Filled.Sync) { appMenu = false; onSync() }
+                        MenuRow(stringResource(R.string.home_settings), Icons.Filled.Settings) { appMenu = false; onOpenSettings() }
                     }
                 }
             }
@@ -282,9 +284,9 @@ fun HomeScreen(
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp).focusRequester(focus),
-                placeholder = { Text(if (isCards) "Название или номер карты" else "Имя, компания, телефон") },
+                placeholder = { Text(stringResource(if (isCards) R.string.home_search_cards_placeholder else R.string.home_search_contacts_placeholder)) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
-                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, "Очистить") } },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, stringResource(R.string.common_clear)) } },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { keyboard?.hide() }),
@@ -305,8 +307,8 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Меняйте порядок стрелками", style = MaterialTheme.typography.titleMedium)
-                        ru.cardly.mobile.ui.GradientPill("Готово") {
+                        Text(stringResource(R.string.home_reorder_hint), style = MaterialTheme.typography.titleMedium)
+                        ru.cardly.mobile.ui.GradientPill(stringResource(R.string.common_done)) {
                             if (settings.cardsSort != SortMode.MANUAL) {
                                 onSettingsChange(settings.copy(cardsSort = SortMode.MANUAL))
                             }
@@ -338,7 +340,7 @@ fun HomeScreen(
                                             val tmp = it[idx - 1]; it[idx - 1] = it[idx]; it[idx] = tmp
                                         }
                                     },
-                                ) { Icon(Icons.Filled.KeyboardArrowUp, "Вверх", tint = if (idx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
+                                ) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.home_move_up), tint = if (idx > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
                                 IconButton(
                                     enabled = idx < reorderList.lastIndex,
                                     onClick = {
@@ -347,7 +349,7 @@ fun HomeScreen(
                                             val tmp = it[idx + 1]; it[idx + 1] = it[idx]; it[idx] = tmp
                                         }
                                     },
-                                ) { Icon(Icons.Filled.KeyboardArrowDown, "Вниз", tint = if (idx < reorderList.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
+                                ) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.home_move_down), tint = if (idx < reorderList.lastIndex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)) }
                             }
                         }
                     }
@@ -357,9 +359,9 @@ fun HomeScreen(
                 if (list != null) {
                     val visible = remember(list, query, sort) { list.filteredSorted(query, sort) }
                     if (visible.isEmpty()) EmptyState(
-                        title = if (query.isNotBlank()) "Ничего не найдено" else "Добавьте первую карту",
-                        text = if (query.isNotBlank()) "Измените запрос" else "Отсканируйте штрихкод — и карта всегда под рукой",
-                        actionText = if (query.isBlank()) "Сканировать код" else null,
+                        title = stringResource(if (query.isNotBlank()) R.string.home_empty_search_title else R.string.home_empty_cards_title),
+                        text = stringResource(if (query.isNotBlank()) R.string.home_empty_search_text else R.string.home_empty_cards_text),
+                        actionText = if (query.isBlank()) stringResource(R.string.home_empty_cards_action) else null,
                         onAction = { onAdd(AddAction.SCAN_CODE) },
                     ) else TileGrid(display, visible.size, key = { visible[it].id }) { index, tileModifier ->
                         val card = visible[index]
@@ -371,11 +373,11 @@ fun HomeScreen(
                                 onLongClick = { menu = true },
                             )
                             CardlyMenu(menu, { menu = false }) {
-                                MenuRow("Изменить", Icons.Filled.Edit) { menu = false; onEditCard(card) }
-                                MenuRow(if (card.favorite) "Убрать из избранного" else "В избранное", if (card.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
+                                MenuRow(stringResource(R.string.common_edit), Icons.Filled.Edit) { menu = false; onEditCard(card) }
+                                MenuRow(stringResource(if (card.favorite) R.string.common_remove_favorite else R.string.common_add_favorite), if (card.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
                                     menu = false; onToggleFavoriteCard(card)
                                 }
-                                MenuRow("Удалить", Icons.Filled.Delete, danger = true) { menu = false; onDeleteCard(card) }
+                                MenuRow(stringResource(R.string.common_delete), Icons.Filled.Delete, danger = true) { menu = false; onDeleteCard(card) }
                             }
                         }
                     }
@@ -385,9 +387,9 @@ fun HomeScreen(
                 if (list != null) {
                     val visible = remember(list, query, sort) { list.filteredSortedContacts(query, sort) }
                     if (visible.isEmpty()) EmptyState(
-                        title = if (query.isNotBlank()) "Ничего не найдено" else "Пока нет визиток",
-                        text = if (query.isNotBlank()) "Измените запрос" else "Сфотографируйте визитку — телефоны, почта и сайт распознаются сами",
-                        actionText = if (query.isBlank()) "Сфотографировать визитку" else null,
+                        title = stringResource(if (query.isNotBlank()) R.string.home_empty_search_title else R.string.home_empty_contacts_title),
+                        text = stringResource(if (query.isNotBlank()) R.string.home_empty_search_text else R.string.home_empty_contacts_text),
+                        actionText = if (query.isBlank()) stringResource(R.string.home_empty_contacts_action) else null,
                         onAction = { onAdd(AddAction.SCAN_CONTACT) },
                     ) else TileGrid(display, visible.size, key = { visible[it].id }) { index, tileModifier ->
                         val contact = visible[index]
@@ -399,11 +401,11 @@ fun HomeScreen(
                                 onLongClick = { menu = true },
                             )
                             CardlyMenu(menu, { menu = false }) {
-                                MenuRow("Изменить", Icons.Filled.Edit) { menu = false; onEditContact(contact) }
-                                MenuRow(if (contact.favorite) "Убрать из избранного" else "В избранное", if (contact.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
+                                MenuRow(stringResource(R.string.common_edit), Icons.Filled.Edit) { menu = false; onEditContact(contact) }
+                                MenuRow(stringResource(if (contact.favorite) R.string.common_remove_favorite else R.string.common_add_favorite), if (contact.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
                                     menu = false; onToggleFavoriteContact(contact)
                                 }
-                                MenuRow("Удалить", Icons.Filled.Delete, danger = true) { menu = false; onDeleteContact(contact) }
+                                MenuRow(stringResource(R.string.common_delete), Icons.Filled.Delete, danger = true) { menu = false; onDeleteContact(contact) }
                             }
                         }
                     }
@@ -425,19 +427,19 @@ fun HomeScreen(
         ) {
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    if (isCards) "Новая карта" else "Новая визитка",
+                    stringResource(if (isCards) R.string.home_sheet_new_card else R.string.home_sheet_new_contact),
                     style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 )
                 fun pick(action: AddAction) { addSheet = false; onAdd(action) }
                 if (isCards) {
-                    ActionTile(Icons.Filled.QrCodeScanner, "Сканировать штрихкод", "Наведите камеру на код карты", Brand.blue) { pick(AddAction.SCAN_CODE) }
-                    ActionTile(Icons.Filled.Image, "Код с фото или скриншота", "Найду штрихкод на картинке", Brand.violet) { pick(AddAction.CODE_FROM_IMAGE) }
-                    ActionTile(Icons.Filled.Keyboard, "Ввести номер вручную", null, Color(0xFF8E96A3)) { pick(AddAction.MANUAL_CARD) }
+                    ActionTile(Icons.Filled.QrCodeScanner, stringResource(R.string.home_action_scan_barcode), stringResource(R.string.home_action_scan_barcode_sub), Brand.blue) { pick(AddAction.SCAN_CODE) }
+                    ActionTile(Icons.Filled.Image, stringResource(R.string.home_action_code_from_image), stringResource(R.string.home_action_code_from_image_sub), Brand.violet) { pick(AddAction.CODE_FROM_IMAGE) }
+                    ActionTile(Icons.Filled.Keyboard, stringResource(R.string.home_action_manual_card), null, Color(0xFF8E96A3)) { pick(AddAction.MANUAL_CARD) }
                 } else {
-                    ActionTile(Icons.Filled.DocumentScanner, "Сфотографировать визитку", "Можно обе стороны, края обрежутся сами", Brand.blue) { pick(AddAction.SCAN_CONTACT) }
-                    ActionTile(Icons.Filled.Image, "Фото из галереи", null, Brand.violet) { pick(AddAction.CONTACT_FROM_GALLERY) }
-                    ActionTile(Icons.Filled.QrCodeScanner, "QR-код визитки", "Электронная визитка vCard", Brand.cyan) { pick(AddAction.CONTACT_QR) }
-                    ActionTile(Icons.Filled.Keyboard, "Заполнить вручную", null, Color(0xFF8E96A3)) { pick(AddAction.MANUAL_CONTACT) }
+                    ActionTile(Icons.Filled.DocumentScanner, stringResource(R.string.home_action_scan_contact), stringResource(R.string.home_action_scan_contact_sub), Brand.blue) { pick(AddAction.SCAN_CONTACT) }
+                    ActionTile(Icons.Filled.Image, stringResource(R.string.home_action_contact_gallery), null, Brand.violet) { pick(AddAction.CONTACT_FROM_GALLERY) }
+                    ActionTile(Icons.Filled.QrCodeScanner, stringResource(R.string.home_action_contact_qr), stringResource(R.string.home_action_contact_qr_sub), Brand.cyan) { pick(AddAction.CONTACT_QR) }
+                    ActionTile(Icons.Filled.Keyboard, stringResource(R.string.home_action_manual_contact), null, Color(0xFF8E96A3)) { pick(AddAction.MANUAL_CONTACT) }
                 }
             }
         }
@@ -491,8 +493,8 @@ private fun TabSwitch(tab: HomeTab, onTab: (HomeTab) -> Unit) {
         Row(
             Modifier.clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(4.dp),
         ) {
-            TabButton(Icons.Filled.CreditCard, "Карты", tab == HomeTab.CARDS) { onTab(HomeTab.CARDS) }
-            TabButton(Icons.Filled.ContactPhone, "Визитки", tab == HomeTab.CONTACTS) { onTab(HomeTab.CONTACTS) }
+            TabButton(Icons.Filled.CreditCard, stringResource(R.string.home_tab_cards), tab == HomeTab.CARDS) { onTab(HomeTab.CARDS) }
+            TabButton(Icons.Filled.ContactPhone, stringResource(R.string.home_tab_contacts), tab == HomeTab.CONTACTS) { onTab(HomeTab.CONTACTS) }
         }
     }
 }

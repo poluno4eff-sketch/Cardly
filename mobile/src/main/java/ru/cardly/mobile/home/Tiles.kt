@@ -30,7 +30,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,7 +80,7 @@ fun CardTile(card: Card, modifier: Modifier, onClick: () -> Unit, onLongClick: (
         val bitmap = image
         if (bitmap != null) {
             Image(
-                bitmap.asImageBitmap(), "Карта ${card.name}", Modifier.fillMaxSize(),
+                bitmap.asImageBitmap(), stringResource(R.string.tile_card_desc, card.name), Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
             if (card.showName) Box(
@@ -109,7 +111,7 @@ fun CardTile(card: Card, modifier: Modifier, onClick: () -> Unit, onLongClick: (
                 .background(if (image != null) Color.Black.copy(alpha = 0.45f) else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Star, "Избранная", Modifier.size(20.dp), tint = Brand.star)
+            Icon(Icons.Filled.Star, stringResource(R.string.common_favorite), Modifier.size(20.dp), tint = Brand.star)
         }
     }
 }
@@ -127,7 +129,7 @@ fun ContactTile(contact: BusinessCard, modifier: Modifier, compact: Boolean, sho
         val bitmap = image
         if (bitmap != null) {
             // Режим «Фото»: только сама визитка, без надписей поверх.
-            Image(bitmap.asImageBitmap(), "Визитка ${contact.title}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Image(bitmap.asImageBitmap(), stringResource(R.string.tile_contact_desc, contact.title), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Column(
                 Modifier.fillMaxSize().padding(if (compact) 14.dp else 20.dp),
@@ -163,7 +165,7 @@ fun ContactTile(contact: BusinessCard, modifier: Modifier, compact: Boolean, sho
                 .background(if (image != null) Color.Black.copy(alpha = 0.45f) else Color.Transparent),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.Star, "Избранная", Modifier.size(18.dp), tint = Brand.star)
+            Icon(Icons.Filled.Star, stringResource(R.string.common_favorite), Modifier.size(18.dp), tint = Brand.star)
         }
     }
 }

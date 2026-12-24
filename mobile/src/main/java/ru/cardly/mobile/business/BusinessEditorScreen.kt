@@ -64,6 +64,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -233,7 +235,7 @@ fun BusinessEditorScreen(
             val result = runCatching { BusinessCardOcr.recognize(context, paths) }.getOrNull()
             recognizing = false
             if (result == null || (result.contact.isEmpty && result.rawText.isBlank())) {
-                Toast.makeText(context, "Текст не распознан — заполните вручную", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.contact_ocr_failed), Toast.LENGTH_LONG).show()
             } else {
                 draft = draft.applying(result.contact, result.rawText)
             }
@@ -306,9 +308,9 @@ fun BusinessEditorScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, "Закрыть") }
-            Text(if (draft.source == null) "Новая визитка" else "Визитка", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            GradientPill("Сохранить", enabled = !saving && !sourceLoading && draft.hasContent && !recognizing, modifier = Modifier.padding(end = 8.dp)) {
+            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, stringResource(R.string.common_close)) }
+            Text(stringResource(if (draft.source == null) R.string.contact_new_title else R.string.contact_edit_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            GradientPill(stringResource(R.string.common_save), enabled = !saving && !sourceLoading && draft.hasContent && !recognizing, modifier = Modifier.padding(end = 8.dp)) {
                 onSave(
                     draft.copy(
                         phones = draft.phones.map(String::trim).filter(String::isNotEmpty),
@@ -330,15 +332,15 @@ fun BusinessEditorScreen(
                         .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (bitmap != null) Image(bitmap.asImageBitmap(), if (page == 0) "Лицевая сторона" else "Обратная сторона", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    if (bitmap != null) Image(bitmap.asImageBitmap(), stringResource(if (page == 0) R.string.card_front_side else R.string.card_back_side), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.DocumentScanner, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Фото визитки", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                        Text(stringResource(R.string.contact_photo_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                     }
                     if (recognizing) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator(color = Color.White)
-                            Text("Распознаю…", color = Color.White, modifier = Modifier.padding(top = 10.dp), fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.contact_recognizing), color = Color.White, modifier = Modifier.padding(top = 10.dp), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -360,17 +362,17 @@ fun BusinessEditorScreen(
                     }
                 }
                 Text(
-                    if (sides.currentPage == 0) "Лицевая сторона" else "Обратная сторона",
+                    stringResource(if (sides.currentPage == 0) R.string.card_front_side else R.string.card_back_side),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             val side = if (twoSides) sides.currentPage else 0
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChipButton(Icons.Filled.DocumentScanner, "Камера", Modifier.weight(1f)) { takePhoto(side, fromCamera = true) }
-                ChipButton(Icons.Filled.Image, "Галерея", Modifier.weight(1f)) { takePhoto(side, fromCamera = false) }
+                ChipButton(Icons.Filled.DocumentScanner, stringResource(R.string.common_camera), Modifier.weight(1f)) { takePhoto(side, fromCamera = true) }
+                ChipButton(Icons.Filled.Image, stringResource(R.string.common_gallery), Modifier.weight(1f)) { takePhoto(side, fromCamera = false) }
                 if (if (side == 0) front != null else back != null) {
                     IconButton(onClick = { removeSide(side) }, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Filled.Delete, "Убрать эту сторону", tint = Brand.danger)
+                        Icon(Icons.Filled.Delete, stringResource(R.string.contact_remove_side), tint = Brand.danger)
                     }
                 }
             }
@@ -385,11 +387,11 @@ fun BusinessEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("Добавить обратную сторону", Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.contact_add_back), Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                     }
                     CardlyMenu(addBackMenu, { addBackMenu = false }) {
-                        MenuRow("Камера", Icons.Filled.DocumentScanner) { addBackMenu = false; takePhoto(1, fromCamera = true) }
-                        MenuRow("Галерея", Icons.Filled.Image) { addBackMenu = false; takePhoto(1, fromCamera = false) }
+                        MenuRow(stringResource(R.string.common_camera), Icons.Filled.DocumentScanner) { addBackMenu = false; takePhoto(1, fromCamera = true) }
+                        MenuRow(stringResource(R.string.common_gallery), Icons.Filled.Image) { addBackMenu = false; takePhoto(1, fromCamera = false) }
                     }
                 } else Spacer(Modifier.height(1.dp))
 
@@ -401,25 +403,25 @@ fun BusinessEditorScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(Icons.Filled.AutoAwesome, null, Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("Распознать", Modifier.padding(start = 5.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(stringResource(R.string.contact_recognize), Modifier.padding(start = 5.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                 }
             }
             if (!recognizing && draft.rawText.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.AutoAwesome, null, Modifier.size(16.dp), tint = Brand.cyan)
-                Text("Поля заполнены автоматически — проверьте их", Modifier.padding(start = 6.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.contact_auto_filled), Modifier.padding(start = 6.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            CardlyField(draft.fullName, { draft = draft.copy(fullName = it) }, "Имя и фамилия", leadingIcon = Icons.Filled.Person, capitalization = KeyboardCapitalization.Words)
-            CardlyField(draft.position, { draft = draft.copy(position = it) }, "Должность", leadingIcon = Icons.Filled.Work)
-            CardlyField(draft.company, { draft = draft.copy(company = it) }, "Компания", leadingIcon = Icons.Filled.Business)
+            CardlyField(draft.fullName, { draft = draft.copy(fullName = it) }, stringResource(R.string.contact_full_name), leadingIcon = Icons.Filled.Person, capitalization = KeyboardCapitalization.Words)
+            CardlyField(draft.position, { draft = draft.copy(position = it) }, stringResource(R.string.contact_position), leadingIcon = Icons.Filled.Work)
+            CardlyField(draft.company, { draft = draft.copy(company = it) }, stringResource(R.string.contact_company), leadingIcon = Icons.Filled.Business)
 
-            ListFields("Телефон", Icons.Filled.Call, draft.phones, KeyboardType.Phone) { draft = draft.copy(phones = it) }
-            ListFields("Email", Icons.Filled.Email, draft.emails, KeyboardType.Email) { draft = draft.copy(emails = it) }
-            ListFields("Сайт или соцсеть", Icons.Filled.Language, draft.websites, KeyboardType.Uri) { draft = draft.copy(websites = it) }
+            ListFields(stringResource(R.string.contact_phone), Icons.Filled.Call, draft.phones, KeyboardType.Phone) { draft = draft.copy(phones = it) }
+            ListFields(stringResource(R.string.contact_email), Icons.Filled.Email, draft.emails, KeyboardType.Email) { draft = draft.copy(emails = it) }
+            ListFields(stringResource(R.string.contact_website), Icons.Filled.Language, draft.websites, KeyboardType.Uri) { draft = draft.copy(websites = it) }
 
-            CardlyField(draft.address, { draft = draft.copy(address = it) }, "Адрес", leadingIcon = Icons.Filled.LocationOn, singleLine = false)
-            CardlyField(draft.note, { draft = draft.copy(note = it) }, "Заметка", singleLine = false)
+            CardlyField(draft.address, { draft = draft.copy(address = it) }, stringResource(R.string.contact_address), leadingIcon = Icons.Filled.LocationOn, singleLine = false)
+            CardlyField(draft.note, { draft = draft.copy(note = it) }, stringResource(R.string.card_note), singleLine = false)
 
             if (draft.source != null && onDelete != null) {
                 Row(
@@ -429,7 +431,7 @@ fun BusinessEditorScreen(
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(Icons.Filled.Delete, null, tint = Brand.danger)
-                    Text("Удалить визитку", Modifier.padding(start = 8.dp), color = Brand.danger, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.contact_delete_button), Modifier.padding(start = 8.dp), color = Brand.danger, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -438,10 +440,10 @@ fun BusinessEditorScreen(
 
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false },
-        title = { Text("Несохранённые изменения") },
-        text = { Text("Закрыть редактор без сохранения?") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text("Закрыть", color = Brand.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Остаться") } },
+        title = { Text(stringResource(R.string.common_unsaved_title)) },
+        text = { Text(stringResource(R.string.common_unsaved_message)) },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text(stringResource(R.string.common_close), color = Brand.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_stay)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }
@@ -455,7 +457,7 @@ private fun ListFields(label: String, icon: ImageVector, values: List<String>, k
             leadingIcon = icon, keyboardType = keyboard, capitalization = KeyboardCapitalization.None,
             trailing = if (items.size > 1 || value.isNotBlank()) ({
                 IconButton(onClick = { onChange(items.toMutableList().also { it.removeAt(index) }) }) {
-                    Icon(Icons.Filled.Close, "Убрать")
+                    Icon(Icons.Filled.Close, stringResource(R.string.common_remove))
                 }
             }) else null,
         )
@@ -465,6 +467,6 @@ private fun ListFields(label: String, icon: ImageVector, values: List<String>, k
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Add, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-        Text("Ещё ${label.lowercase()}", Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.contact_add_more, label.lowercase()), Modifier.padding(start = 6.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
     }
 }

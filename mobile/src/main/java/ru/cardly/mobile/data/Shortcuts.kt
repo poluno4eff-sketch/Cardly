@@ -29,10 +29,11 @@ object CardShortcuts {
         if (signature == lastSignature) return
         lastSignature = signature
         runCatching {
+            val fallbackLabel = context.getString(R.string.shortcut_default_card)
             val shortcuts = top.mapIndexed { index, card ->
                 ShortcutInfoCompat.Builder(context, "card-${card.id}")
-                    .setShortLabel(card.name.take(24).ifBlank { "Карта" })
-                    .setLongLabel(card.name.ifBlank { "Карта" })
+                    .setShortLabel(card.name.take(24).ifBlank { fallbackLabel })
+                    .setLongLabel(card.name.ifBlank { fallbackLabel })
                     .setIcon(iconFor(context, card))
                     .setRank(index)
                     .setIntent(

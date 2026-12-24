@@ -58,6 +58,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -124,12 +126,12 @@ private val selectableFormats = listOf(
     BarcodeFormat.CODABAR,
 )
 
-fun formatTitle(format: BarcodeFormat): String = when (format) {
+fun formatTitle(context: android.content.Context, format: BarcodeFormat): String = when (format) {
     BarcodeFormat.CODE_128 -> "Code 128"; BarcodeFormat.CODE_39 -> "Code 39"; BarcodeFormat.CODE_93 -> "Code 93"
     BarcodeFormat.CODABAR -> "Codabar"; BarcodeFormat.EAN_13 -> "EAN-13"; BarcodeFormat.EAN_8 -> "EAN-8"
     BarcodeFormat.ITF -> "ITF"; BarcodeFormat.UPC_A -> "UPC-A"; BarcodeFormat.UPC_E -> "UPC-E"
-    BarcodeFormat.QR_CODE -> "QR-код"; BarcodeFormat.DATA_MATRIX -> "Data Matrix"; BarcodeFormat.PDF_417 -> "PDF417"
-    BarcodeFormat.AZTEC -> "Aztec"; BarcodeFormat.UNKNOWN -> "неизвестный формат"
+    BarcodeFormat.QR_CODE -> context.getString(R.string.card_format_qr); BarcodeFormat.DATA_MATRIX -> "Data Matrix"; BarcodeFormat.PDF_417 -> "PDF417"
+    BarcodeFormat.AZTEC -> "Aztec"; BarcodeFormat.UNKNOWN -> context.getString(R.string.card_format_unknown)
 }
 
 /**
@@ -238,7 +240,7 @@ fun CardEditorScreen(
 
     fun useImage(staged: String?, back: Boolean) {
         if (staged == null) {
-            Toast.makeText(context, "Не удалось открыть изображение", Toast.LENGTH_SHORT).show(); return
+            Toast.makeText(context, context.getString(R.string.card_image_open_failed), Toast.LENGTH_SHORT).show(); return
         }
         val oldStaged = if (back) draft.stagedBack else draft.stagedImage
         if (oldStaged != null) scope.launch(Dispatchers.IO) { CardImages.delete(oldStaged) }
@@ -251,7 +253,7 @@ fun CardEditorScreen(
             val found = withContext(Dispatchers.Default) { CardImages.load(staged, 2000)?.let { decodeBarcode(context, it) } }
             if (found != null && draft.number.isBlank()) {
                 applyScan(found)
-                Toast.makeText(context, "Номер карты найден на фото", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.card_number_found_toast), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -262,7 +264,7 @@ fun CardEditorScreen(
         scope.launch {
             val found = withContext(Dispatchers.Default) { CardImages.decodeUri(context, uri)?.let { decodeBarcode(context, it) } }
             busy = false
-            if (found != null) applyScan(found) else Toast.makeText(context, "Код на изображении не найден", Toast.LENGTH_LONG).show()
+            if (found != null) applyScan(found) else Toast.makeText(context, context.getString(R.string.card_code_not_found_toast), Toast.LENGTH_LONG).show()
         }
     }
     val photoCamera = rememberDocumentScanner(pages = 2) { uris ->
@@ -293,9 +295,9 @@ fun CardEditorScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, "Закрыть") }
-            Text(if (draft.source == null) "Новая карта" else "Карта", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            GradientPill("Сохранить", enabled = !saving && canSave, modifier = Modifier.padding(end = 8.dp)) {
+            IconButton(onClick = ::requestClose) { Icon(Icons.Filled.Close, stringResource(R.string.common_close)) }
+            Text(stringResource(if (draft.source == null) R.string.card_new_title else R.string.card_edit_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            GradientPill(stringResource(R.string.common_save), enabled = !saving && canSave, modifier = Modifier.padding(end = 8.dp)) {
                 onSave(draft.copy(name = draft.name.trim(), number = number, note = draft.note.trim()), chosenFormat)
             }
         }
@@ -304,7 +306,8 @@ fun CardEditorScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            val visual = Card(id = "", name = draft.name.ifBlank { "Карта" }, barcodeValue = "", createdAt = 0, updatedAt = 0).visual()
+            val defaultCardName = stringResource(R.string.card_default_name)
+            val visual = Card(id = "", name = draft.name.ifBlank { defaultCardName }, barcodeValue = "", createdAt = 0, updatedAt = 0).visual()
             HorizontalPager(state = sides, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
                 val bitmap = if (page == 0) image else backImage
                 Box(
@@ -315,7 +318,7 @@ fun CardEditorScreen(
                         ),
                 ) {
                     if (bitmap != null) {
-                        Image(bitmap.asImageBitmap(), if (page == 0) "Лицевая сторона" else "Обратная сторона", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        Image(bitmap.asImageBitmap(), stringResource(if (page == 0) R.string.card_front_side else R.string.card_back_side), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                         if (page == 0 && draft.showName) Box(
                             Modifier.fillMaxSize().background(
                                 Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.65f), 0.5f to Color.Transparent),
@@ -325,7 +328,7 @@ fun CardEditorScreen(
                         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Filled.DocumentScanner, null, Modifier.size(40.dp), tint = if (page == 0) Color.White.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                if (page == 0) "Добавьте фото карты" else "Обратная сторона (если нужна)",
+                                stringResource(if (page == 0) R.string.card_add_photo_hint else R.string.card_back_photo_hint),
                                 color = if (page == 0) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                             )
                         }
@@ -353,13 +356,13 @@ fun CardEditorScreen(
                     }
                 }
                 Text(
-                    if (sides.currentPage == 0) "Лицевая сторона" else "Обратная сторона",
+                    stringResource(if (sides.currentPage == 0) R.string.card_front_side else R.string.card_back_side),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                ChipButton(Icons.Filled.DocumentScanner, "Камера", Modifier.weight(1f)) { photoCamera() }
-                ChipButton(Icons.Filled.Image, "Галерея", Modifier.weight(1f)) { photoGallery() }
+                ChipButton(Icons.Filled.DocumentScanner, stringResource(R.string.common_camera), Modifier.weight(1f)) { photoCamera() }
+                ChipButton(Icons.Filled.Image, stringResource(R.string.common_gallery), Modifier.weight(1f)) { photoGallery() }
                 val currentHasImage = if (sides.currentPage == 0) image != null else backImage != null
                 if (currentHasImage) Box(
                     Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -375,31 +378,31 @@ fun CardEditorScreen(
                             }
                         },
                     contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Delete, "Убрать фото", tint = Brand.danger) }
+                ) { Icon(Icons.Filled.Delete, stringResource(R.string.card_remove_photo), tint = Brand.danger) }
             }
 
             CardlyField(
-                draft.name, { draft = draft.copy(name = it) }, "Название магазина",
+                draft.name, { draft = draft.copy(name = it) }, stringResource(R.string.card_store_name),
                 capitalization = KeyboardCapitalization.Words,
             )
             CardlyField(
-                draft.number, { draft = draft.copy(number = it) }, "Номер карты",
+                draft.number, { draft = draft.copy(number = it) }, stringResource(R.string.card_number),
                 keyboardType = KeyboardType.Ascii,
                 capitalization = KeyboardCapitalization.Characters,
                 isError = number.isNotBlank() && !fits,
                 supportingText = when {
-                    draft.number.isBlank() -> "Отсканируйте код или введите номер"
-                    !fits -> "Номер не подходит для «${formatTitle(chosenFormat)}» — выберите другой формат"
-                    duplicate != null -> "Такая карта уже есть: «${duplicate.name}»"
+                    draft.number.isBlank() -> stringResource(R.string.card_number_hint)
+                    !fits -> stringResource(R.string.card_number_mismatch, formatTitle(context, chosenFormat))
+                    duplicate != null -> stringResource(R.string.card_duplicate_warning, duplicate.name)
                     else -> null
                 },
                 trailing = {
                     Row {
                         IconButton(onClick = { codeFromImage() }) {
                             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            else Icon(Icons.Filled.ImageSearch, "Код с картинки")
+                            else Icon(Icons.Filled.ImageSearch, stringResource(R.string.card_code_from_image))
                         }
-                        IconButton(onClick = scanner) { Icon(Icons.Filled.QrCodeScanner, "Сканировать", tint = MaterialTheme.colorScheme.primary) }
+                        IconButton(onClick = scanner) { Icon(Icons.Filled.QrCodeScanner, stringResource(R.string.card_scan), tint = MaterialTheme.colorScheme.primary) }
                     }
                 },
             )
@@ -407,15 +410,16 @@ fun CardEditorScreen(
             // Селектор формата штрихкода: Авто + все поддерживаемые форматы.
             Panel {
                 Box {
-                    val subtitle = if (draft.format == null) "Авто (${formatTitle(autoFormat)})" else formatTitle(draft.format!!)
-                    PanelRow(Icons.Filled.QrCode2, Brand.violet, "Формат кода", subtitle, onClick = { formatMenu = true })
+                    val autoTitle = stringResource(R.string.card_format_auto, formatTitle(context, autoFormat))
+                    val subtitle = if (draft.format == null) autoTitle else formatTitle(context, draft.format!!)
+                    PanelRow(Icons.Filled.QrCode2, Brand.violet, stringResource(R.string.card_barcode_format), subtitle, onClick = { formatMenu = true })
                     CardlyMenu(formatMenu, { formatMenu = false }) {
-                        MenuRow("Авто (${formatTitle(autoFormat)})", selected = draft.format == null) {
+                        MenuRow(autoTitle, selected = draft.format == null) {
                             formatMenu = false
                             draft = draft.copy(format = null)
                         }
                         selectableFormats.forEach { fmt ->
-                            MenuRow(formatTitle(fmt), selected = draft.format == fmt) {
+                            MenuRow(formatTitle(context, fmt), selected = draft.format == fmt) {
                                 formatMenu = false
                                 draft = draft.copy(format = fmt)
                             }
@@ -424,13 +428,13 @@ fun CardEditorScreen(
                 }
                 if (image != null) {
                     PanelDivider()
-                    PanelSwitch(Icons.Filled.TextFields, Brand.cyan, "Название поверх фото", null, draft.showName) {
+                    PanelSwitch(Icons.Filled.TextFields, Brand.cyan, stringResource(R.string.card_show_name_over_photo), null, draft.showName) {
                         draft = draft.copy(showName = it)
                     }
                 }
             }
 
-            CardlyField(draft.note, { draft = draft.copy(note = it) }, "Заметка", singleLine = false, minLines = 1)
+            CardlyField(draft.note, { draft = draft.copy(note = it) }, stringResource(R.string.card_note), singleLine = false, minLines = 1)
 
             if (draft.source != null && onDelete != null) {
                 Row(
@@ -440,7 +444,7 @@ fun CardEditorScreen(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(Icons.Filled.Delete, null, tint = Brand.danger)
-                    Text("Удалить карту", Modifier.padding(start = 8.dp), color = Brand.danger, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.card_delete_button), Modifier.padding(start = 8.dp), color = Brand.danger, fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -449,10 +453,10 @@ fun CardEditorScreen(
 
     if (confirmDiscard) AlertDialog(
         onDismissRequest = { confirmDiscard = false },
-        title = { Text("Несохранённые изменения") },
-        text = { Text("Закрыть редактор без сохранения?") },
-        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text("Закрыть", color = Brand.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Остаться") } },
+        title = { Text(stringResource(R.string.common_unsaved_title)) },
+        text = { Text(stringResource(R.string.common_unsaved_message)) },
+        confirmButton = { TextButton(onClick = { confirmDiscard = false; discardAndClose() }) { Text(stringResource(R.string.common_close), color = Brand.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_stay)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }

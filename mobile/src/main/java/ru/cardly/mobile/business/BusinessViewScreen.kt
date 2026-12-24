@@ -73,6 +73,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -141,19 +143,19 @@ fun BusinessViewScreen(
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeTopPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { qrOpen = true }) { Icon(Icons.Filled.QrCode2, "QR-код контакта") }
-            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, "Изменить") }
+            IconButton(onClick = { qrOpen = true }) { Icon(Icons.Filled.QrCode2, stringResource(R.string.contact_qr_desc)) }
+            IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, stringResource(R.string.common_edit)) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Ещё") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.common_more)) }
                 CardlyMenu(menu, { menu = false }) {
-                    MenuRow("QR-код (vCard)", Icons.Filled.QrCode2) { menu = false; qrOpen = true }
-                    MenuRow("Поделиться", Icons.Filled.Share) { menu = false; share(context, contact) }
-                    MenuRow(if (contact.favorite) "Убрать из избранного" else "В избранное", if (contact.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
+                    MenuRow(stringResource(R.string.contact_menu_qr), Icons.Filled.QrCode2) { menu = false; qrOpen = true }
+                    MenuRow(stringResource(R.string.contact_menu_share), Icons.Filled.Share) { menu = false; share(context, contact) }
+                    MenuRow(stringResource(if (contact.favorite) R.string.common_remove_favorite else R.string.common_add_favorite), if (contact.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
                         menu = false; onToggleFavorite()
                     }
-                    MenuRow("Удалить", Icons.Filled.Delete, danger = true) { menu = false; confirmDelete = true }
+                    MenuRow(stringResource(R.string.common_delete), Icons.Filled.Delete, danger = true) { menu = false; confirmDelete = true }
                 }
             }
         }
@@ -161,13 +163,13 @@ fun BusinessViewScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             image?.let { bitmap ->
                 Image(
-                    bitmap.asImageBitmap(), "Визитка",
+                    bitmap.asImageBitmap(), stringResource(R.string.contact_edit_title),
                     Modifier.fillMaxWidth().aspectRatio(CARD_RATIO).clip(RoundedCornerShape(20.dp)).photoFrame(20.dp)
                         .clickable(enabled = hasBothSides) { showBack = !showBack },
                     contentScale = ContentScale.Crop,
                 )
                 if (hasBothSides) Text(
-                    if (showBack) "Обратная сторона · нажмите, чтобы перевернуть" else "Нажмите на фото, чтобы перевернуть",
+                    stringResource(if (showBack) R.string.contact_flip_back_hint else R.string.contact_flip_front_hint),
                     Modifier.fillMaxWidth().padding(top = 6.dp), fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -182,7 +184,7 @@ fun BusinessViewScreen(
                 Modifier.fillMaxWidth().padding(vertical = 18.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly, verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                QuickAction(Icons.Filled.Call, "Позвонить", callGreen, phone != null, compact) {
+                QuickAction(Icons.Filled.Call, stringResource(R.string.contact_action_call), callGreen, phone != null, compact) {
                     phone?.let { open(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) }
                 }
                 QuickAction(Icons.AutoMirrored.Filled.Send, "Telegram", telegram, telegramHandle != null || telegramPhone != null, compact) {
@@ -192,24 +194,25 @@ fun BusinessViewScreen(
                 QuickAction(Icons.AutoMirrored.Filled.Chat, "WhatsApp", whatsapp, whatsappPhone != null, compact) {
                     whatsappPhone?.let { open(context, Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${it.trimStart('+')}"))) }
                 }
-                QuickAction(Icons.Filled.Email, "Почта", Brand.violet, contact.emails.isNotEmpty(), compact) {
+                QuickAction(Icons.Filled.Email, stringResource(R.string.contact_action_email), Brand.violet, contact.emails.isNotEmpty(), compact) {
                     open(context, Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", contact.emails.first().trim(), null)))
                 }
                 site?.let { url ->
-                    QuickAction(Icons.Filled.Language, "Сайт", Brand.cyan, true, compact) {
+                    QuickAction(Icons.Filled.Language, stringResource(R.string.contact_action_site), Brand.cyan, true, compact) {
                         open(context, Intent(Intent.ACTION_VIEW, Uri.parse(safeHttpUrl(url))))
                     }
                 }
             }
 
             Panel {
+                val phoneLabel = stringResource(R.string.contact_label_phone)
                 contact.phones.forEachIndexed { index, value ->
                     if (index > 0) PanelDivider()
                     val number = dialable(value)
                     val tag = tagOf(value)
                     ContactRow(
                         Icons.Filled.Call, callGreen, BusinessCardParser.phoneWithoutTag(value),
-                        tag?.replaceFirstChar(Char::uppercaseChar) ?: "Телефон",
+                        tag?.replaceFirstChar(Char::uppercaseChar) ?: phoneLabel,
                         onClick = { if (number.isNotEmpty()) open(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))) },
                         onLong = { copy(context, value) },
                     )
@@ -219,10 +222,13 @@ fun BusinessViewScreen(
                     contact.websites.forEach { add(Triple(Icons.Filled.Language, it, Uri.parse(safeHttpUrl(it)))) }
                     if (contact.address.isNotBlank()) add(Triple(Icons.Filled.LocationOn, contact.address, Uri.parse("geo:0,0?q=" + Uri.encode(contact.address))))
                 }
+                val emailLabel = stringResource(R.string.contact_label_email)
+                val addressLabel = stringResource(R.string.contact_label_address)
+                val websiteLabel = stringResource(R.string.contact_label_website)
                 rows.forEachIndexed { index, (icon, text, uri) ->
                     if (index > 0 || contact.phones.isNotEmpty()) PanelDivider()
                     val tint = when (icon) { Icons.Filled.Email -> Brand.violet; Icons.Filled.LocationOn -> Color(0xFFFF8A3D); else -> Brand.cyan }
-                    val label = when (icon) { Icons.Filled.Email -> "Почта"; Icons.Filled.LocationOn -> "Адрес"; else -> "Сайт" }
+                    val label = when (icon) { Icons.Filled.Email -> emailLabel; Icons.Filled.LocationOn -> addressLabel; else -> websiteLabel }
                     ContactRow(
                         icon, tint, text, label,
                         onClick = { open(context, Intent(if (icon == Icons.Filled.Email) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, uri)) },
@@ -230,7 +236,7 @@ fun BusinessViewScreen(
                     )
                 }
                 if (contact.phones.isEmpty() && rows.isEmpty()) Text(
-                    "Контактов нет — нажмите ✎, чтобы добавить", Modifier.padding(18.dp),
+                    stringResource(R.string.contact_no_details), Modifier.padding(18.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -241,16 +247,16 @@ fun BusinessViewScreen(
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Filled.PersonAdd, null, tint = Color.White)
-                Text("Сохранить в контакты", Modifier.padding(start = 10.dp), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.contact_save_to_contacts), Modifier.padding(start = 10.dp), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
 
             if (contact.note.isNotBlank()) {
-                Text("Заметка", Modifier.padding(top = 18.dp, start = 4.dp), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.card_note), Modifier.padding(top = 18.dp, start = 4.dp), fontWeight = FontWeight.SemiBold)
                 Text(contact.note, Modifier.padding(top = 4.dp, start = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (contact.rawText.isNotBlank()) {
                 Text(
-                    if (rawOpen) "Скрыть распознанный текст" else "Показать распознанный текст",
+                    stringResource(if (rawOpen) R.string.contact_hide_raw_text else R.string.contact_show_raw_text),
                     Modifier.padding(top = 16.dp).clip(RoundedCornerShape(10.dp)).clickable { rawOpen = !rawOpen }.padding(6.dp),
                     color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                 )
@@ -264,10 +270,10 @@ fun BusinessViewScreen(
 
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Удалить визитку?") },
-        text = { Text("«${contact.title}» будет удалена.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text("Удалить", color = Brand.danger) } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Отмена") } },
+        title = { Text(stringResource(R.string.contact_delete_title)) },
+        text = { Text(stringResource(R.string.contact_delete_message, contact.title)) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; onDelete() }) { Text(stringResource(R.string.common_delete), color = Brand.danger) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.common_cancel)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }
@@ -299,17 +305,17 @@ private fun VCardQrDialog(contact: BusinessCard, onDismiss: () -> Unit) {
                 ) {
                     when {
                         bmp != null -> Image(
-                            bmp.asImageBitmap(), "QR-код визитки",
+                            bmp.asImageBitmap(), stringResource(R.string.contact_qr_desc),
                             Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,
                             filterQuality = FilterQuality.None,
                         )
                         qrBitmap == null -> CircularProgressIndicator(color = Brand.blue)
-                        else -> Text("Не удалось построить QR-код", color = Color.Black, textAlign = TextAlign.Center)
+                        else -> Text(stringResource(R.string.contact_qr_failed), color = Color.Black, textAlign = TextAlign.Center)
                     }
                 }
                 Text(
-                    "Наведите камеру другого телефона, чтобы сохранить контакт",
+                    stringResource(R.string.contact_qr_scan_hint),
                     Modifier.padding(top = 12.dp),
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -317,7 +323,7 @@ private fun VCardQrDialog(contact: BusinessCard, onDismiss: () -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_close)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
 }
@@ -353,7 +359,7 @@ private fun ContactRow(
             Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        IconButton(onClick = onLong) { Icon(Icons.Filled.ContentCopy, "Скопировать", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+        IconButton(onClick = onLong) { Icon(Icons.Filled.ContentCopy, stringResource(R.string.common_copy), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -409,16 +415,16 @@ private fun open(context: Context, intent: Intent) {
     try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "Нет приложения для этого действия", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.common_no_app_for_action), Toast.LENGTH_SHORT).show()
     }
 }
 
 private fun copy(context: Context, value: String) {
     runCatching {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Контакт", value))
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.contact_clipboard_label), value))
     }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.common_copied), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -474,5 +480,5 @@ private fun share(context: Context, contact: BusinessCard) {
         contact.websites.forEach { appendLine(it) }
         if (contact.address.isNotBlank()) appendLine(contact.address)
     }.trim()
-    open(context, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Поделиться визиткой"))
+    open(context, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), context.getString(R.string.contact_share_title)))
 }

@@ -31,6 +31,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -98,6 +99,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -135,16 +137,16 @@ import kotlinx.coroutines.withContext
 
 // ---------- Дизайны карт оплаты ----------
 
-enum class PayCard(@param:DrawableRes val image: Int, val title: String, val color: Long) {
-    SECRET_GARDEN(R.drawable.pay_card_secret_garden, "Лужайка", 0xFF0F9F5A),
-    SWISS_PLUM(R.drawable.pay_card_swiss_plum, "Слива", 0xFF594FB2),
-    LIGHT_CORAL(R.drawable.pay_card_light_coral, "Коралл", 0xFFF08080),
-    SPICED_NECTARINE(R.drawable.pay_card_spiced_nectarine, "Нектарин", 0xFFFFB872),
-    STARGATE_SHIMMER(R.drawable.pay_card_stargate_shimmer, "Мерцание", 0xFF6F7DFF),
-    VEGA_VIOLET(R.drawable.pay_card_vega_violet, "Фиалка", 0xFF8F5BD6),
-    WANDERLUST(R.drawable.pay_card_wounder_list, "Странник", 0xFF3E7BD9),
+enum class PayCard(@param:DrawableRes val image: Int, @param:StringRes val titleRes: Int, val color: Long) {
+    SECRET_GARDEN(R.drawable.pay_card_secret_garden, R.string.wear_card_secret_garden, 0xFF0F9F5A),
+    SWISS_PLUM(R.drawable.pay_card_swiss_plum, R.string.wear_card_swiss_plum, 0xFF594FB2),
+    LIGHT_CORAL(R.drawable.pay_card_light_coral, R.string.wear_card_light_coral, 0xFFF08080),
+    SPICED_NECTARINE(R.drawable.pay_card_spiced_nectarine, R.string.wear_card_spiced_nectarine, 0xFFFFB872),
+    STARGATE_SHIMMER(R.drawable.pay_card_stargate_shimmer, R.string.wear_card_stargate_shimmer, 0xFF6F7DFF),
+    VEGA_VIOLET(R.drawable.pay_card_vega_violet, R.string.wear_card_vega_violet, 0xFF8F5BD6),
+    WANDERLUST(R.drawable.pay_card_wounder_list, R.string.wear_card_wanderlust, 0xFF3E7BD9),
     /** Своя картинка, присланная с телефона (фото своей карты). */
-    CUSTOM(R.drawable.pay_card_secret_garden, "Своя карта", 0xFF3D4A66),
+    CUSTOM(R.drawable.pay_card_secret_garden, R.string.wear_card_custom, 0xFF3D4A66),
 }
 
 /** Своя картинка карты оплаты, присланная с телефона (с кешем в памяти). */
@@ -183,18 +185,19 @@ private fun PayCardImage(card: PayCard, modifier: Modifier, revision: Int = 0) {
     val custom by produceState<Bitmap?>(null, card, revision) {
         value = if (card == PayCard.CUSTOM) withContext(Dispatchers.IO) { CustomPayCard.load(context) } else null
     }
+    val cardDesc = stringResource(card.titleRes)
     if (custom != null) Image(
-        custom!!.asImageBitmap(), card.title, modifier, contentScale = ContentScale.Crop,
+        custom!!.asImageBitmap(), cardDesc, modifier, contentScale = ContentScale.Crop,
     ) else Image(
         painterResource(if (card == PayCard.CUSTOM) PayCard.SECRET_GARDEN.image else card.image),
-        card.title, modifier, contentScale = ContentScale.Crop,
+        cardDesc, modifier, contentScale = ContentScale.Crop,
     )
 }
 
 /** Силы вибрации — длительность импульса в миллисекундах. */
 val VIBRATION_LEVELS = listOf(
-    25 to "Нежная", 50 to "Мягкая", 75 to "По умолчанию", 100 to "Прочная",
-    150 to "Энергичная", 200 to "Мощная", 300 to "Экстремальная",
+    25 to R.string.wear_vib_25, 50 to R.string.wear_vib_50, 75 to R.string.wear_vib_75, 100 to R.string.wear_vib_100,
+    150 to R.string.wear_vib_150, 200 to R.string.wear_vib_200, 300 to R.string.wear_vib_300,
 )
 val TIMER_PRESETS = listOf(10, 15, 20, 30, 45, 60, 90)
 /** Таймер штрихкода дисконтной карты (0 — Выкл, карта остаётся открытой вручную). */
@@ -409,11 +412,11 @@ fun PayScreen(state: PaySettingsState, left: Int, total: Int) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painterResource(R.drawable.ic_pay_wallet), null, Modifier.size(16.dp))
-                BasicText(" Оплата", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
+                BasicText(" ${stringResource(R.string.wear_pay_title)}", style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold))
             }
             if (nfcEnabled == false) {
                 BasicText(
-                    "NFC выключен",
+                    stringResource(R.string.wear_nfc_off),
                     Modifier.padding(top = 3.dp).clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF4A2B00).copy(alpha = 0.9f))
                         .padding(horizontal = 8.dp, vertical = 2.dp),
@@ -535,21 +538,19 @@ fun PaySettingsScreen(
     LaunchedEffect(resetSignal) { showAbout = false; choosingCard = false }
 
     val focus = remember { FocusRequester() }
-    val syncSubtitle = remember(phoneStatus, cardsCount, lastSyncMs, syncing, syncNote) {
-        when {
-            syncing -> "Запрос обновления…"
-            syncNote != null -> syncNote!!
-            else -> {
-                val link = when (phoneStatus?.connected) {
-                    true -> "Телефон рядом"
-                    false -> "Нет связи"
-                    null -> "Проверка…"
-                }
-                val whenText = if (lastSyncMs > 0L) {
-                    SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(lastSyncMs))
-                } else "ещё не было"
-                "$link · $cardsCount шт. · $whenText"
+    val syncSubtitle = when {
+        syncing -> stringResource(R.string.wear_sync_requesting)
+        syncNote != null -> syncNote!!
+        else -> {
+            val link = when (phoneStatus?.connected) {
+                true -> stringResource(R.string.wear_phone_nearby)
+                false -> stringResource(R.string.wear_phone_offline)
+                null -> stringResource(R.string.wear_phone_checking)
             }
+            val whenText = if (lastSyncMs > 0L) {
+                SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(lastSyncMs))
+            } else stringResource(R.string.wear_sync_never)
+            stringResource(R.string.wear_sync_summary, link, cardsCount, whenText)
         }
     }
 
@@ -588,13 +589,13 @@ fun PaySettingsScreen(
                 item(key = "about_hdr") { Header("Cardly $version") }
                 item(key = "about_body") {
                     BasicText(
-                        "by Alex · poluno4eff\n\nСвободная программа\nGNU GPL v3, «как есть»\n\ngithub.com/poluno4eff-sketch/Cardly\n\nЭкран оплаты и дизайны карт:\nMir Pay Wallet (the-dise)",
+                        stringResource(R.string.wear_about_body),
                         Modifier.padding(horizontal = 8.dp).clickable { showAbout = false },
                         style = TextStyle(color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, textAlign = TextAlign.Center),
                     )
                 }
             } else if (choosingCard) {
-                item(key = "pick_hdr") { Header("Выберите карту") }
+                item(key = "pick_hdr") { Header(stringResource(R.string.wear_choose_card)) }
                 val options = PayCard.entries.filter { it != PayCard.CUSTOM || customExists }
                 items(options, key = { it.name }) { option ->
                     Row(
@@ -607,15 +608,15 @@ fun PaySettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         PayCardImage(option, Modifier.width(46.dp).aspectRatio(512f / 323f).clip(RoundedCornerShape(5.dp)), revision = cardRevision)
-                        BasicText(option.title, Modifier.padding(start = 10.dp), style = TextStyle(color = Color.White, fontSize = 15.sp))
+                        BasicText(stringResource(option.titleRes), Modifier.padding(start = 10.dp), style = TextStyle(color = Color.White, fontSize = 15.sp))
                     }
                 }
             } else {
-                item(key = "hdr_main") { Header("Настройки") }
+                item(key = "hdr_main") { Header(stringResource(R.string.wear_settings_title)) }
                 item(key = "pay_enabled") {
                     ToggleChip(
-                        "Экран оплаты",
-                        if (state.payScreenEnabled) "В свайпах и плитке" else "Скрыт (только карты)",
+                        stringResource(R.string.wear_pay_screen),
+                        stringResource(if (state.payScreenEnabled) R.string.wear_pay_screen_on else R.string.wear_pay_screen_off),
                         state.payScreenEnabled,
                         Modifier.wearRoundEdge(mainListState, "pay_enabled", viewportPx, isRound),
                     ) { settings.payScreenEnabled = it }
@@ -623,15 +624,15 @@ fun PaySettingsScreen(
                 if (state.payScreenEnabled) {
                     item(key = "start_page") {
                         SettingChip(
-                            "Стартовый экран",
-                            if (state.startOnCards) "Скидочные карты" else "Оплата",
+                            stringResource(R.string.wear_start_screen),
+                            stringResource(if (state.startOnCards) R.string.wear_start_cards else R.string.wear_start_pay),
                             modifier = Modifier.wearRoundEdge(mainListState, "start_page", viewportPx, isRound),
                         ) { settings.startOnCards = !state.startOnCards }
                     }
                     item(key = "pay_timer") {
                         SettingChip(
-                            "Таймер оплаты",
-                            "${state.timerSeconds} с",
+                            stringResource(R.string.wear_pay_timer),
+                            stringResource(R.string.wear_sec_fmt, state.timerSeconds),
                             modifier = Modifier.wearRoundEdge(mainListState, "pay_timer", viewportPx, isRound),
                         ) {
                             val next = TIMER_PRESETS.firstOrNull { it > state.timerSeconds } ?: TIMER_PRESETS.first()
@@ -640,7 +641,7 @@ fun PaySettingsScreen(
                     }
                     item(key = "pay_ring") {
                         ToggleChip(
-                            "Кольцо таймера",
+                            stringResource(R.string.wear_timer_ring),
                             null,
                             state.ring,
                             Modifier.wearRoundEdge(mainListState, "pay_ring", viewportPx, isRound),
@@ -648,8 +649,8 @@ fun PaySettingsScreen(
                     }
                     item(key = "pay_card") {
                         SettingChip(
-                            "Карта оплаты",
-                            state.card.title,
+                            stringResource(R.string.wear_pay_card),
+                            stringResource(state.card.titleRes),
                             previewCard = state.card,
                             cardRevision = cardRevision,
                             modifier = Modifier.wearRoundEdge(mainListState, "pay_card", viewportPx, isRound),
@@ -657,9 +658,9 @@ fun PaySettingsScreen(
                     }
                 }
                 item(key = "barcode_timer") {
-                    val label = if (state.barcodeTimerSeconds <= 0) "Выкл (вручную)" else "${state.barcodeTimerSeconds} с"
+                    val label = if (state.barcodeTimerSeconds <= 0) stringResource(R.string.wear_barcode_timer_off) else stringResource(R.string.wear_sec_fmt, state.barcodeTimerSeconds)
                     SettingChip(
-                        "Таймер штрихкода",
+                        stringResource(R.string.wear_barcode_timer),
                         label,
                         modifier = Modifier.wearRoundEdge(mainListState, "barcode_timer", viewportPx, isRound),
                     ) {
@@ -669,10 +670,10 @@ fun PaySettingsScreen(
                     }
                 }
                 if (state.payScreenEnabled) {
-                    item(key = "hdr_vib") { Header("Вибрация") }
+                    item(key = "hdr_vib") { Header(stringResource(R.string.wear_hdr_vibration)) }
                     item(key = "vib_edges") {
                         ToggleChip(
-                            "Начало и конец",
+                            stringResource(R.string.wear_vib_edges),
                             null,
                             state.haptic,
                             Modifier.wearRoundEdge(mainListState, "vib_edges", viewportPx, isRound),
@@ -680,16 +681,17 @@ fun PaySettingsScreen(
                     }
                     item(key = "vib_every") {
                         ToggleChip(
-                            "Каждую секунду",
+                            stringResource(R.string.wear_vib_every),
                             null,
                             state.everySecond,
                             Modifier.wearRoundEdge(mainListState, "vib_every", viewportPx, isRound),
                         ) { settings.everySecond = it }
                     }
                     item(key = "vib_power") {
-                        val title = VIBRATION_LEVELS.firstOrNull { it.first == state.vibrationMs }?.second ?: "${state.vibrationMs} мс"
+                        val levelRes = VIBRATION_LEVELS.firstOrNull { it.first == state.vibrationMs }?.second
+                        val title = if (levelRes != null) stringResource(levelRes) else stringResource(R.string.wear_ms_fmt, state.vibrationMs)
                         SettingChip(
-                            "Интенсивность",
+                            stringResource(R.string.wear_vib_intensity),
                             title,
                             modifier = Modifier.wearRoundEdge(mainListState, "vib_power", viewportPx, isRound),
                         ) {
@@ -699,11 +701,11 @@ fun PaySettingsScreen(
                             context.vibrator()?.pulse(next)
                         }
                     }
-                    item(key = "hdr_acc") { Header("Кнопка оплаты") }
+                    item(key = "hdr_acc") { Header(stringResource(R.string.wear_hdr_pay_button)) }
                     item(key = "acc_status") {
                         SettingChip(
-                            "Перехват кнопки",
-                            if (accessibilityEnabled) "Вкл · спец. возможности" else "Выкл · открыть настройки",
+                            stringResource(R.string.wear_intercept),
+                            stringResource(if (accessibilityEnabled) R.string.wear_intercept_on else R.string.wear_intercept_off),
                             modifier = Modifier.wearRoundEdge(mainListState, "acc_status", viewportPx, isRound),
                         ) {
                             runCatching {
@@ -717,17 +719,17 @@ fun PaySettingsScreen(
                     item(key = "acc_samsung") {
                         ToggleChip(
                             "Samsung Wallet",
-                            "Для Galaxy Watch",
+                            stringResource(R.string.wear_samsung_wallet_sub),
                             state.interceptSamsungWallet,
                             Modifier.wearRoundEdge(mainListState, "acc_samsung", viewportPx, isRound),
                         ) { settings.interceptSamsungWallet = it }
                     }
                 } else if (accessibilityEnabled) {
-                    item(key = "hdr_acc_off") { Header("Кнопка оплаты") }
+                    item(key = "hdr_acc_off") { Header(stringResource(R.string.wear_hdr_pay_button)) }
                     item(key = "acc_status_off") {
                         SettingChip(
-                            "Перехват кнопки",
-                            "Пауза · экран оплаты скрыт",
+                            stringResource(R.string.wear_intercept),
+                            stringResource(R.string.wear_intercept_paused),
                             modifier = Modifier.wearRoundEdge(mainListState, "acc_status_off", viewportPx, isRound),
                         ) {
                             runCatching {
@@ -739,10 +741,10 @@ fun PaySettingsScreen(
                         }
                     }
                 }
-                item(key = "hdr_sync") { Header("Синхронизация") }
+                item(key = "hdr_sync") { Header(stringResource(R.string.wear_hdr_sync)) }
                 item(key = "sync_now") {
                     SettingChip(
-                        "Обновить сейчас",
+                        stringResource(R.string.wear_sync_now),
                         syncSubtitle,
                         modifier = Modifier.wearRoundEdge(mainListState, "sync_now", viewportPx, isRound),
                     ) {
@@ -750,7 +752,7 @@ fun PaySettingsScreen(
                             syncing = true
                             syncNote = null
                             val ok = withContext(Dispatchers.IO) { WatchSyncHelper.requestPhoneSync(context) }
-                            syncNote = if (ok) "Запрос отправлен" else "Нет связи с телефоном"
+                            syncNote = context.getString(if (ok) R.string.wear_sync_sent else R.string.wear_sync_no_phone)
                             syncing = false
                             refreshStatus()
                             delay(2500)
@@ -760,7 +762,7 @@ fun PaySettingsScreen(
                 }
                 item(key = "about") {
                     SettingChip(
-                        "О приложении",
+                        stringResource(R.string.wear_about),
                         "Cardly $version",
                         modifier = Modifier.wearRoundEdge(mainListState, "about", viewportPx, isRound),
                     ) { showAbout = true }

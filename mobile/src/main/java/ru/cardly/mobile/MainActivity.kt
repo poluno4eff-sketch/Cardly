@@ -42,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -121,7 +122,6 @@ class MainActivity : ComponentActivity() {
                     publisher = publisher,
                     settings = settings,
                     version = version,
-                    versionCode = versionCode,
                     returnSignal = returnSignal.intValue,
                     openCardId = openCardRequest.value,
                     onOpenCardHandled = { openCardRequest.value = null },
@@ -222,7 +222,6 @@ private fun CardlyApp(
     publisher: WearCardCatalogPublisher?,
     settings: AppSettings,
     version: String,
-    versionCode: Int,
     returnSignal: Int,
     openCardId: String?,
     onOpenCardHandled: () -> Unit,
@@ -294,7 +293,7 @@ private fun CardlyApp(
         val wear = publisher ?: run {
             if (manual) {
                 handledSync = syncRequest
-                Toast.makeText(context, "Служба синхронизации недоступна", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.sync_service_unavailable), Toast.LENGTH_SHORT).show()
             }
             return@LaunchedEffect
         }
@@ -324,7 +323,7 @@ private fun CardlyApp(
                 withContext(Dispatchers.Main) {
                     Toast.makeText(
                         appCtx,
-                        if (sent) "Карты переданы в службу синхронизации" else "Не удалось передать карты. Повторите синхронизацию",
+                        appCtx.getString(if (sent) R.string.sync_sent else R.string.sync_failed),
                         Toast.LENGTH_SHORT,
                     ).show()
                 }
@@ -339,10 +338,10 @@ private fun CardlyApp(
                 runCatching {
                     val nodes = Tasks.await(Wearable.getNodeClient(context).connectedNodes, 4, TimeUnit.SECONDS)
                     val node = nodes.firstOrNull { it.isNearby } ?: nodes.firstOrNull()
-                    val link = if (node != null) "Подключены: ${node.displayName}" else "Часы не подключены"
+                    val link = if (node != null) context.getString(R.string.settings_watch_connected, node.displayName) else context.getString(R.string.settings_watch_disconnected)
                     val stamp = if (lastWearSyncAt > 0L) " · ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(lastWearSyncAt))}" else ""
                     "$link$stamp"
-                }.getOrDefault("Только скидочные карты")
+                }.getOrDefault(context.getString(R.string.settings_sync_only_loyalty))
             }
         }
     }
@@ -354,14 +353,14 @@ private fun CardlyApp(
     val cardCodeFromImage = rememberImagePicker { uri ->
         scope.launch {
             val found = withContext(Dispatchers.Default) { CardImages.decodeUri(context, uri)?.let { decodeBarcode(context, it) } }
-            if (found == null) Toast.makeText(context, "Код на изображении не найден", Toast.LENGTH_LONG).show()
+            if (found == null) Toast.makeText(context, context.getString(R.string.card_code_not_found_toast), Toast.LENGTH_LONG).show()
             push(Route.CardEdit(CardDraft(number = found?.value.orEmpty(), format = found?.format)))
         }
     }
     fun openContactDraft(uris: List<android.net.Uri>) {
         scope.launch {
             val staged = withContext(Dispatchers.IO) { uris.take(2).mapNotNull { CardImages.stage(context, it, 2200) } }
-            if (staged.isEmpty()) { Toast.makeText(context, "Не удалось открыть фото", Toast.LENGTH_SHORT).show(); return@launch }
+            if (staged.isEmpty()) { Toast.makeText(context, context.getString(R.string.contact_photo_open_failed), Toast.LENGTH_SHORT).show(); return@launch }
             push(Route.ContactEdit(ContactDraft(stagedFront = staged[0], stagedBack = staged.getOrNull(1), recognize = true)))
         }
     }
@@ -369,22 +368,22 @@ private fun CardlyApp(
     val contactFromGallery = rememberPhotoPicker { openContactDraft(listOf(it)) }
     val contactQr = rememberBarcodeScanner { scan ->
         val parsed = VCardParser.parse(scan.value)
-        if (parsed == null) Toast.makeText(context, "В этом QR-коде нет визитки", Toast.LENGTH_LONG).show()
+        if (parsed == null) Toast.makeText(context, context.getString(R.string.contact_qr_no_vcard), Toast.LENGTH_LONG).show()
         else push(Route.ContactEdit(ContactDraft().applying(parsed, "")))
     }
 
     // ---------- Резервная копия ----------
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
-            progressLabel = "Сохранение резервной копии…"
+            progressLabel = context.getString(R.string.backup_saving_progress)
             val res = withContext(Dispatchers.IO) {
                 Backup.exportDetailed(context, uri, Backup.snapshot(context))
             }
             progressLabel = null
             val msg = when {
-                !res.success -> "Не удалось сохранить"
-                res.skippedImages > 0 -> "Копия сохранена (пропущено фото: ${res.skippedImages})"
-                else -> "Копия сохранена"
+                !res.success -> context.getString(R.string.backup_save_failed)
+                res.skippedImages > 0 -> context.getString(R.string.backup_saved_skipped, res.skippedImages)
+                else -> context.getString(R.string.backup_saved)
             }
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
@@ -395,12 +394,12 @@ private fun CardlyApp(
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !importing) scope.launch {
             importing = true
-            progressLabel = "Проверка резервной копии…"
+            progressLabel = context.getString(R.string.backup_checking_progress)
             val result = withContext(Dispatchers.IO) { Backup.preview(context, uri) }
             importing = false
             progressLabel = null
             result.onSuccess { preview = it; replacing = false }
-                .onFailure { Toast.makeText(context, "Не удалось прочитать копию. Данные не изменены.", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, context.getString(R.string.backup_read_failed), Toast.LENGTH_LONG).show() }
         }
     }
     preview?.let { plan ->
@@ -412,7 +411,7 @@ private fun CardlyApp(
         fun restore(replace: Boolean) {
             preview = null
             importing = true
-            progressLabel = "Восстановление данных…"
+            progressLabel = context.getString(R.string.backup_restoring_progress)
             scope.launch {
                 val result = withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
                     Backup.restore(context, plan, replace)
@@ -420,8 +419,8 @@ private fun CardlyApp(
                 importing = false
                 progressLabel = null
                 val message = result.fold(
-                    { "Восстановлено карт — ${it.cards.size}, визиток — ${it.contacts.size}" },
-                    { "Восстановление отменено. Проверьте копию и свободное место." },
+                    { context.getString(R.string.backup_restored, it.cards.size, it.contacts.size) },
+                    { context.getString(R.string.backup_restore_failed) },
                 )
                 Toast.makeText(context, message, Toast.LENGTH_LONG).show()
             }
@@ -429,26 +428,26 @@ private fun CardlyApp(
         val added = plan.content.cards.size + plan.content.contacts.size - plan.conflicts
         AlertDialog(
             onDismissRequest = ::cancel,
-            title = { Text(if (replacing) "Заменить совпадения?" else "Восстановить из копии?") },
+            title = { Text(stringResource(if (replacing) R.string.backup_dialog_replace_title else R.string.backup_dialog_restore_title)) },
             text = { Text(buildString {
-                append("Карт — ${plan.content.cards.size}, визиток — ${plan.content.contacts.size}.")
-                if (plan.conflicts > 0) append("\nСовпадений — ${plan.conflicts}. Новых записей — $added.")
-                if (plan.invalidCodes > 0) append("\nПотребуется проверить коды на картах — ${plan.invalidCodes}.")
-                if (replacing) append("\nВерсии из файла заменят совпадающие записи, даже если на телефоне они новее.")
+                append(context.getString(R.string.backup_dialog_counts, plan.content.cards.size, plan.content.contacts.size))
+                if (plan.conflicts > 0) append("\n").append(context.getString(R.string.backup_dialog_conflicts, plan.conflicts, added))
+                if (plan.invalidCodes > 0) append("\n").append(context.getString(R.string.backup_dialog_invalid_codes, plan.invalidCodes))
+                if (replacing) append("\n").append(context.getString(R.string.backup_dialog_replace_warning))
             }) },
             confirmButton = {
                 if (replacing) {
-                    TextButton(onClick = { restore(true) }) { Text("Заменить и добавить", color = Brand.danger) }
+                    TextButton(onClick = { restore(true) }) { Text(stringResource(R.string.backup_dialog_replace_confirm), color = Brand.danger) }
                 } else {
                     androidx.compose.foundation.layout.Column {
                         if (added > 0) TextButton(onClick = { restore(false) }) {
-                            Text(if (plan.conflicts == 0) "Восстановить" else "Только новые")
+                            Text(stringResource(if (plan.conflicts == 0) R.string.backup_dialog_restore_confirm else R.string.backup_dialog_only_new))
                         }
-                        if (plan.conflicts > 0) TextButton(onClick = { replacing = true }) { Text("С заменой…") }
+                        if (plan.conflicts > 0) TextButton(onClick = { replacing = true }) { Text(stringResource(R.string.backup_dialog_with_replace)) }
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = ::cancel) { Text(if (replacing) "Назад" else "Отмена") } },
+            dismissButton = { TextButton(onClick = ::cancel) { Text(stringResource(if (replacing) R.string.common_back else R.string.common_cancel)) } },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
@@ -484,7 +483,7 @@ private fun CardlyApp(
                     uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 )
             }.onFailure {
-                Toast.makeText(context, "Нет постоянного доступа к папке", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.backup_folder_no_permission), Toast.LENGTH_LONG).show()
                 return@rememberLauncherForActivityResult
             }
             AutoBackup.setFolder(context, uri)
@@ -492,11 +491,11 @@ private fun CardlyApp(
             backupFolder = AutoBackup.folderTitle(context)
             // Сразу кладём первую копию в новую папку.
             val c = cards.orEmpty(); val b = contacts.orEmpty()
-            if (c.isEmpty() && b.isEmpty()) Toast.makeText(context, "Папка выбрана", Toast.LENGTH_SHORT).show()
+            if (c.isEmpty() && b.isEmpty()) Toast.makeText(context, context.getString(R.string.backup_folder_chosen), Toast.LENGTH_SHORT).show()
             else scope.launch {
                 val ok = withContext(Dispatchers.IO) { runCatching { AutoBackup.runIfDue(context, force = true) }.getOrDefault(false) }
                 backupState = AutoBackup.state(context)
-                Toast.makeText(context, if (ok) "Копия сохранена в выбранную папку" else "Не удалось записать в эту папку", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(if (ok) R.string.backup_folder_saved else R.string.backup_folder_write_failed), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -517,9 +516,9 @@ private fun CardlyApp(
             }
             payCardPath = updatedPath
             val message = when (result.getOrNull()) {
-                true -> "Изменение передано в службу синхронизации"
-                false -> "Сохранено. Повторим при следующей синхронизации"
-                null -> "Не удалось изменить картинку"
+                true -> context.getString(R.string.pay_image_sent)
+                false -> context.getString(R.string.pay_image_queued)
+                null -> context.getString(R.string.pay_image_failed)
             }
             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         }
@@ -541,7 +540,7 @@ private fun CardlyApp(
                     }
                 }
             }
-            if (bytes == null) { Toast.makeText(context, "Не удалось открыть картинку", Toast.LENGTH_SHORT).show(); return@launch }
+            if (bytes == null) { Toast.makeText(context, context.getString(R.string.card_image_open_failed), Toast.LENGTH_SHORT).show(); return@launch }
             updatePayImage(bytes)
         }
     }
@@ -554,7 +553,7 @@ private fun CardlyApp(
     fun backgroundChange(operation: suspend () -> Unit) {
         ioScope.launch {
             runCatching { operation() }.onFailure {
-                withContext(Dispatchers.Main) { Toast.makeText(appContext, "Не удалось записать изменения", Toast.LENGTH_SHORT).show() }
+                withContext(Dispatchers.Main) { Toast.makeText(appContext, appContext.getString(R.string.common_save_failed), Toast.LENGTH_SHORT).show() }
             }
         }
     }
@@ -584,7 +583,7 @@ private fun CardlyApp(
             }
             saving = false
             if (result.isFailure) {
-                Toast.makeText(context, "Не удалось сохранить. Проверьте фото и свободное место.", Toast.LENGTH_LONG).show()
+                Toast.makeText(context, context.getString(R.string.common_save_failed_space), Toast.LENGTH_LONG).show()
             } else if (stack.last() === route) {
                 onSaved()
                 if (settings.autoBackupDays > 0 && AutoBackup.shouldAskFolder(context)) askFolder = true
@@ -761,7 +760,7 @@ private fun CardlyApp(
                 onSync = { syncRequest += 1 },
                 onExport = {
                     if (cards.orEmpty().isEmpty() && contacts.orEmpty().isEmpty()) {
-                        Toast.makeText(context, "Нет карт и визиток для резервной копии", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, context.getString(R.string.backup_empty_toast), Toast.LENGTH_SHORT).show()
                     } else {
                         exportLauncher.launch("Cardly-${SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())}.json")
                     }
@@ -770,8 +769,8 @@ private fun CardlyApp(
                 backupFolder = backupFolder,
                 backupStatus = when {
                     settings.autoBackupDays == 0 -> null
-                    backupState.failed -> "Ошибка записи. Проверьте папку"
-                    backupState.lastTime == 0L -> "Копий пока нет"
+                    backupState.failed -> stringResource(R.string.settings_backup_write_error)
+                    backupState.lastTime == 0L -> stringResource(R.string.settings_backup_none_yet)
                     else -> SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.US).format(Date(backupState.lastTime))
                 },
                 onPickBackupFolder = { folderLauncher.launch(AutoBackup.initialFolderUri()) },
@@ -787,13 +786,13 @@ private fun CardlyApp(
     if (askFolder) {
         AlertDialog(
             onDismissRequest = { askFolder = false; AutoBackup.markAsked(context) },
-            title = { Text("Папка для копий") },
-            text = { Text("Создайте папку «Cardly» в памяти телефона и нажмите «Использовать эту папку».") },
+            title = { Text(stringResource(R.string.backup_ask_folder_title)) },
+            text = { Text(stringResource(R.string.backup_ask_folder_text)) },
             confirmButton = {
-                TextButton(onClick = { askFolder = false; folderLauncher.launch(AutoBackup.initialFolderUri()) }) { Text("Выбрать") }
+                TextButton(onClick = { askFolder = false; folderLauncher.launch(AutoBackup.initialFolderUri()) }) { Text(stringResource(R.string.common_choose)) }
             },
             dismissButton = {
-                TextButton(onClick = { askFolder = false; AutoBackup.markAsked(context) }) { Text("Позже") }
+                TextButton(onClick = { askFolder = false; AutoBackup.markAsked(context) }) { Text(stringResource(R.string.common_later)) }
             },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
@@ -801,8 +800,8 @@ private fun CardlyApp(
     deleteCard?.let { card ->
         AlertDialog(
             onDismissRequest = { deleteCard = null; deleteStagedPaths = emptyList() },
-            title = { Text("Удалить карту?") },
-            text = { Text("«${card.name}» будет удалена с телефона и часов.") },
+            title = { Text(stringResource(R.string.card_delete_title)) },
+            text = { Text(stringResource(R.string.card_delete_message, card.name)) },
             confirmButton = {
                 TextButton(onClick = {
                     val toClean = deleteStagedPaths
@@ -818,17 +817,17 @@ private fun CardlyApp(
                     }
                     removeCard(card)
                     stack = listOf(Route.Home)
-                }) { Text("Удалить", color = Brand.danger) }
+                }) { Text(stringResource(R.string.common_delete), color = Brand.danger) }
             },
-            dismissButton = { TextButton(onClick = { deleteCard = null; deleteStagedPaths = emptyList() }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { deleteCard = null; deleteStagedPaths = emptyList() }) { Text(stringResource(R.string.common_cancel)) } },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
     deleteContact?.let { contact ->
         AlertDialog(
             onDismissRequest = { deleteContact = null; deleteStagedPaths = emptyList() },
-            title = { Text("Удалить визитку?") },
-            text = { Text("«${contact.title}» будет удалена.") },
+            title = { Text(stringResource(R.string.contact_delete_title)) },
+            text = { Text(stringResource(R.string.contact_delete_message, contact.title)) },
             confirmButton = {
                 TextButton(onClick = {
                     val toClean = deleteStagedPaths
@@ -844,16 +843,16 @@ private fun CardlyApp(
                     }
                     removeContact(contact)
                     stack = listOf(Route.Home)
-                }) { Text("Удалить", color = Brand.danger) }
+                }) { Text(stringResource(R.string.common_delete), color = Brand.danger) }
             },
-            dismissButton = { TextButton(onClick = { deleteContact = null; deleteStagedPaths = emptyList() }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { deleteContact = null; deleteStagedPaths = emptyList() }) { Text(stringResource(R.string.common_cancel)) } },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
     progressLabel?.let { label ->
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("Подождите") },
+            title = { Text(stringResource(R.string.common_wait)) },
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)

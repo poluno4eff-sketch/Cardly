@@ -67,6 +67,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,20 +136,20 @@ fun CardViewScreen(
             },
     ) {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
             Text(
                 current.name, Modifier.weight(1f).padding(start = 4.dp),
                 style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, "Изменить") }
+            IconButton(onClick = { onEdit(current) }) { Icon(Icons.Filled.Edit, stringResource(R.string.common_edit)) }
             Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Ещё") }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.common_more)) }
                 CardlyMenu(menu, { menu = false }) {
-                    MenuRow("Скопировать номер", Icons.Filled.ContentCopy) { menu = false; copyNumber(context, current.cardNumber.ifBlank { current.barcodeValue }) }
-                    MenuRow(if (current.favorite) "Убрать из избранного" else "В избранное", if (current.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
+                    MenuRow(stringResource(R.string.card_copy_number), Icons.Filled.ContentCopy) { menu = false; copyNumber(context, current.cardNumber.ifBlank { current.barcodeValue }) }
+                    MenuRow(stringResource(if (current.favorite) R.string.common_remove_favorite else R.string.common_add_favorite), if (current.favorite) Icons.Filled.StarBorder else Icons.Filled.Star) {
                         menu = false; onToggleFavorite(current)
                     }
-                    MenuRow("Удалить", Icons.Filled.Delete, danger = true) { menu = false; confirmDelete = current }
+                    MenuRow(stringResource(R.string.common_delete), Icons.Filled.Delete, danger = true) { menu = false; confirmDelete = current }
                 }
             }
         }
@@ -164,14 +166,14 @@ fun CardViewScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage - 1 + cards.size) % cards.size) } }, modifier = Modifier.size(64.dp)) {
-                    Icon(Icons.Filled.ChevronLeft, "Предыдущая карта", Modifier.size(34.dp), tint = Color.White)
+                    Icon(Icons.Filled.ChevronLeft, stringResource(R.string.card_previous), Modifier.size(34.dp), tint = Color.White)
                 }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(current.name, color = Color.White, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${pager.currentPage + 1} из ${cards.size}", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
+                    Text(stringResource(R.string.card_counter, pager.currentPage + 1, cards.size), color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp)
                 }
                 IconButton(onClick = { scope.launch { pager.animateScrollToPage((pager.currentPage + 1) % cards.size) } }, modifier = Modifier.size(64.dp)) {
-                    Icon(Icons.Filled.ChevronRight, "Следующая карта", Modifier.size(34.dp), tint = Color.White)
+                    Icon(Icons.Filled.ChevronRight, stringResource(R.string.card_next), Modifier.size(34.dp), tint = Color.White)
                 }
             }
         } else Spacer(Modifier.height(12.dp))
@@ -180,10 +182,10 @@ fun CardViewScreen(
     confirmDelete?.let { card ->
         AlertDialog(
             onDismissRequest = { confirmDelete = null },
-            title = { Text("Удалить карту?") },
-            text = { Text("«${card.name}» будет удалена с телефона и часов.") },
-            confirmButton = { TextButton(onClick = { confirmDelete = null; onDelete(card) }) { Text("Удалить", color = Brand.danger) } },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Отмена") } },
+            title = { Text(stringResource(R.string.card_delete_title)) },
+            text = { Text(stringResource(R.string.card_delete_message, card.name)) },
+            confirmButton = { TextButton(onClick = { confirmDelete = null; onDelete(card) }) { Text(stringResource(R.string.common_delete), color = Brand.danger) } },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.common_cancel)) } },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         )
     }
@@ -219,7 +221,7 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
                 .clickable(enabled = back != null && front != null) { flipped = !flipped },
         ) {
             Image(
-                shown.asImageBitmap(), "Карта ${card.name}",
+                shown.asImageBitmap(), stringResource(R.string.tile_card_desc, card.name),
                 Modifier.fillMaxSize().graphicsLayer { if (rotation > 90f) rotationY = 180f },
                 contentScale = ContentScale.Crop,
             )
@@ -228,7 +230,7 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
                     .background(Color.Black.copy(alpha = 0.45f))
                     .graphicsLayer { if (rotation > 90f) rotationY = 180f },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.FlipCameraAndroid, "Перевернуть", Modifier.size(20.dp), tint = Color.White) }
+            ) { Icon(Icons.Filled.FlipCameraAndroid, stringResource(R.string.card_flip), Modifier.size(20.dp), tint = Color.White) }
         }
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
@@ -237,13 +239,13 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
         ) {
             val code = barcode?.getOrNull()
             if (code != null) Image(
-                code.asImageBitmap(), "Штрихкод ${card.name}",
+                code.asImageBitmap(), stringResource(R.string.card_barcode_desc, card.name),
                 Modifier.fillMaxWidth(if (card.barcodeFormat.isSquare()) 0.72f else 1f)
                     .aspectRatio(BarcodeBitmapRenderer.recommendedAspectRatio(card.barcodeFormat)),
                 contentScale = ContentScale.Fit,
                 filterQuality = FilterQuality.None,
             ) else if (barcode == null) Box(Modifier.fillMaxWidth().height(120.dp))
-            else Text("Код недоступен. Проверьте номер в редакторе карты.", color = Color.Black, textAlign = TextAlign.Center)
+            else Text(stringResource(R.string.card_code_unavailable), color = Color.Black, textAlign = TextAlign.Center)
             if (number.isNotBlank()) Row(
                 Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).clickable { copyNumber(context, number) }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -260,7 +262,7 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Icon(Icons.Filled.ContentCopy, "Скопировать", Modifier.padding(start = 8.dp).size(18.dp), tint = Color(0xFF777777))
+                Icon(Icons.Filled.ContentCopy, stringResource(R.string.common_copy), Modifier.padding(start = 8.dp).size(18.dp), tint = Color(0xFF777777))
             }
         }
         if (card.note.isNotBlank()) Text(card.note, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -270,9 +272,9 @@ private fun CardPage(card: Card, context: Context, showImage: Boolean) {
 private fun copyNumber(context: Context, value: String) {
     if (value.isBlank()) return
     runCatching {
-        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Номер карты", value))
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText(context.getString(R.string.card_number), value))
     }
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, "Номер скопирован", Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(context, context.getString(R.string.card_number_copied), Toast.LENGTH_SHORT).show()
 }
 
 /**

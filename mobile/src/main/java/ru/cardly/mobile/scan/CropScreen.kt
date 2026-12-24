@@ -48,6 +48,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import ru.cardly.mobile.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,7 +91,7 @@ fun CropDialog(uri: Uri, onDone: (Uri) -> Unit, onCancel: () -> Unit) {
     ) {
         Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
             Text(
-                "Подвиньте углы по краям",
+                stringResource(R.string.crop_hint),
                 Modifier.fillMaxWidth().padding(16.dp), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
             )
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -156,11 +158,11 @@ fun CropDialog(uri: Uri, onDone: (Uri) -> Unit, onCancel: () -> Unit) {
                 Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(onClick = onCancel) { Text("Отмена", color = Color.White, fontSize = 16.sp) }
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel), color = Color.White, fontSize = 16.sp) }
                 Row {
                     IconButton(onClick = {
                         bitmap?.let { image -> corners = CardEdges.inset(image, 0f) }
-                    }) { Icon(Icons.Filled.CropFree, "Весь кадр", tint = Color.White, modifier = Modifier.size(26.dp)) }
+                    }) { Icon(Icons.Filled.CropFree, stringResource(R.string.crop_full_frame), tint = Color.White, modifier = Modifier.size(26.dp)) }
                     IconButton(
                         enabled = !busy && bitmap != null && corners.size == 4,
                         onClick = {
@@ -183,7 +185,7 @@ fun CropDialog(uri: Uri, onDone: (Uri) -> Unit, onCancel: () -> Unit) {
                                 busy = false
                             }
                         },
-                    ) { Icon(Icons.AutoMirrored.Filled.RotateRight, "Повернуть", tint = if (!busy && corners.size == 4) Color.White else Color.White.copy(alpha = 0.4f), modifier = Modifier.size(26.dp)) }
+                    ) { Icon(Icons.AutoMirrored.Filled.RotateRight, stringResource(R.string.crop_rotate), tint = if (!busy && corners.size == 4) Color.White else Color.White.copy(alpha = 0.4f), modifier = Modifier.size(26.dp)) }
                 }
                 TextButton(enabled = !busy && bitmap != null, onClick = {
                     val image = bitmap ?: return@TextButton
@@ -206,7 +208,7 @@ fun CropDialog(uri: Uri, onDone: (Uri) -> Unit, onCancel: () -> Unit) {
                         busy = false
                         if (out != null) onDone(out) else onCancel()
                     }
-                }) { Text("Готово", color = Color(0xFF5AA9FF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                }) { Text(stringResource(R.string.common_done), color = Color(0xFF5AA9FF), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

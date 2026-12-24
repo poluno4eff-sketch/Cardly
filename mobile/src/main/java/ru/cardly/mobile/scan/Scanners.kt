@@ -32,6 +32,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import ru.cardly.core.barcode.BarcodeBitmapDecoder
 import ru.cardly.core.model.BarcodeFormat
+import ru.cardly.mobile.R
 
 /** Результат сканирования кода. */
 data class ScanValue(val value: String, val format: BarcodeFormat)
@@ -103,9 +104,9 @@ fun rememberBarcodeScanner(onResult: (ScanValue) -> Unit): () -> Unit {
                                     val value = barcode.rawValue ?: barcode.displayValue
                                     if (!value.isNullOrBlank()) callback.value(ScanValue(value, barcode.format.mlkitToCardly()))
                                 }
-                                .addOnFailureListener { fallback.launch(zxingOptions()) }
+                                .addOnFailureListener { fallback.launch(zxingOptions(context)) }
                         } else {
-                            fallback.launch(zxingOptions())
+                            fallback.launch(zxingOptions(context))
                             // Пробуем докачать модуль в фоне — в следующий раз откроется сканер Google.
                             runCatching {
                                 modules.installModules(
@@ -114,13 +115,13 @@ fun rememberBarcodeScanner(onResult: (ScanValue) -> Unit): () -> Unit {
                             }
                         }
                     }
-                    .addOnFailureListener { fallback.launch(zxingOptions()) }
-            }.onFailure { fallback.launch(zxingOptions()) }
+                    .addOnFailureListener { fallback.launch(zxingOptions(context)) }
+            }.onFailure { fallback.launch(zxingOptions(context)) }
         }
     }
 }
 
-private fun zxingOptions() = ScanOptions().setPrompt("Наведите камеру на код")
+private fun zxingOptions(context: Context) = ScanOptions().setPrompt(context.getString(R.string.scanner_prompt))
     .setBeepEnabled(false).setOrientationLocked(true)
     .setDesiredBarcodeFormats(ScanOptions.ALL_CODE_TYPES)
 
@@ -224,11 +225,11 @@ fun rememberCameraShot(crop: Boolean = false, onShot: (Uri) -> Unit): () -> Unit
         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         pending = uri.toString()
         runCatching { take.launch(uri) }.onFailure {
-            Toast.makeText(context, "Камера недоступна", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.scanner_camera_unavailable), Toast.LENGTH_SHORT).show()
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) start() else Toast.makeText(context, "Нужен доступ к камере", Toast.LENGTH_SHORT).show()
+        if (granted) start() else Toast.makeText(context, context.getString(R.string.scanner_camera_permission), Toast.LENGTH_SHORT).show()
     }
     return {
         val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==

@@ -9,6 +9,7 @@ import android.provider.MediaStore
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import ru.cardly.mobile.R
 
 /**
  * Извлечение встроенного APK для часов Wear OS (из assets/cardly-watch.apk) в публичной сборке.
@@ -35,7 +36,7 @@ object EmbeddedWatchApk {
         val name = fileName(version)
         val hasAsset = runCatching { openAsset(context).use { true } }.getOrDefault(false)
         if (!hasAsset) {
-            return@withContext SaveResult.Error("Встроенный APK для часов не найден в сборке")
+            return@withContext SaveResult.Error(context.getString(R.string.watch_apk_not_found))
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return@withContext SaveResult.NeedsDocumentPicker(name)
@@ -56,16 +57,16 @@ object EmbeddedWatchApk {
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                ?: return@runCatching SaveResult.Error("Не удалось создать файл в «Загрузках»")
+                ?: return@runCatching SaveResult.Error(context.getString(R.string.watch_apk_create_failed))
             try {
                 resolver.openOutputStream(uri)?.use { out ->
                     openAsset(context).use { input -> input.copyTo(out) }
                     out.flush()
                 } ?: run {
                     resolver.delete(uri, null, null)
-                    return@runCatching SaveResult.Error("Не удалось записать файл в «Загрузки»")
+                    return@runCatching SaveResult.Error(context.getString(R.string.watch_apk_write_failed))
                 }
-                val ready = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
                 resolver.update(uri, ready, null, null)
                 SaveResult.Saved(name)
             } catch (t: Throwable) {
@@ -73,7 +74,7 @@ object EmbeddedWatchApk {
                 throw t
             }
         }.getOrElse { err ->
-            SaveResult.Error(err.localizedMessage ?: "Не удалось сохранить APK для часов")
+            SaveResult.Error(err.localizedMessage ?: context.getString(R.string.settings_save_watch_apk_toast_failed))
         }
     }
 

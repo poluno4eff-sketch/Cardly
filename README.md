@@ -3,99 +3,104 @@
 [![Latest Release](https://img.shields.io/github/v/release/poluno4eff-sketch/Cardly?label=Release&color=2ea44f)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)
 [![Android](https://img.shields.io/badge/Android-8.0%2B%20(arm64--v8a)-3DDC84?logo=android&logoColor=white)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-3.0%2B-4285F4?logo=wearos&logoColor=white)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)
-[![Offline](https://img.shields.io/badge/Internet-Not%20Required-informational)](#принципы-проекта)
+[![Offline](https://img.shields.io/badge/Internet-Zero%20Permissions-informational)](#key-principles)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Support](https://img.shields.io/badge/Support-CloudTips-FFDD2D?logo=buymeacoffee&logoColor=black)](https://pay.cloudtips.ru/p/29909eac)
+[![Support](https://img.shields.io/badge/Support-USDT%20(TRC--20)-26A17B)](#support)
 
-**Cardly by Alex** — полностью офлайн Android-приложение для хранения скидочных, бонусных, клубных карт и визиток с приложением-компаньоном для часов **Wear OS / Galaxy Watch**. Без аккаунтов, рекламы и доступа в интернет.
+**[Русская версия README →](README.ru.md)**
 
-> **English:** **Cardly** is an open-source, 100% offline loyalty & business cards wallet for **Android** and **Wear OS** (Galaxy Watch, Pixel Watch, etc.) — a lightweight, privacy-friendly Stocard alternative with no accounts, no ads, and zero internet permissions. Includes an embedded Wear OS companion APK, barcode/QR scanner, Wear OS Tile, watch payment screen with timer, and local backups.
+**Cardly** is an open-source, **100% offline** loyalty cards & business cards wallet for **Android** and **Wear OS** (Galaxy Watch, Pixel Watch, TicWatch, etc.) — built as a clean, privacy-friendly **Stocard alternative** with **no accounts, no ads, and zero internet permissions**.
 
 ---
 
-## Скриншоты / Screenshots
+## Screenshots
 
-### Телефон (Android)
+### Phone (Android)
 
 <p align="center">
-  <img src="docs/screenshots/phone-cards.png" width="240" alt="Список скидочных карт" />
+  <img src="docs/screenshots/phone-cards.png" width="240" alt="Loyalty cards list" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/phone-barcode.png" width="240" alt="Экран штрих-кода карты" />
+  <img src="docs/screenshots/phone-barcode.png" width="240" alt="Card barcode screen" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/phone-vcards.png" width="240" alt="Визитки" />
+  <img src="docs/screenshots/phone-contacts.png" width="240" alt="Business cards list" />
 </p>
 
-### Часы (Wear OS / Galaxy Watch)
+### Watch (Wear OS / Galaxy Watch)
 
 <p align="center">
-  <img src="docs/screenshots/watch-payment.png" width="210" alt="Экран оплаты с таймером на часах" />
+  <img src="docs/screenshots/watch-cards.png" width="210" alt="Wear OS cards list" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/watch-cards.png" width="210" alt="Список карт на часах" />
+  <img src="docs/screenshots/watch-barcode.png" width="210" alt="Wear OS barcode screen" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/watch-barcode.png" width="210" alt="Штрих-код на часах" />
+  <img src="docs/screenshots/watch-pay.png" width="210" alt="Wear OS payment screen" />
 </p>
 
 ---
 
-## Скачать / Download
+## Download & Install
 
-- **[GitHub Releases (актуальный APK)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)** — подходит в том числе для отслеживания обновлений через **Obtainium**.
-- **[Тема на 4PDA](https://4pda.to/forum/index.php?showtopic=1128694)** — основная площадка обсуждения, вопросов и отзывов (Issues на GitHub отключены).
+- **[Download latest APK from GitHub Releases](https://github.com/poluno4eff-sketch/Cardly/releases/latest)** — also works great with **[Obtainium](https://github.com/ImranR98/Obtainium)** for direct release updates.
+- Languages: **English** and **Russian** (switched automatically based on your phone & watch system language).
 
-**Установка на часы Wear OS:** отдельный файл искать не нужно — `wear` APK уже встроен внутрь телефонного приложения. После установки откройте в Cardly **Настройки → Сохранить APK для часов** (файл сохранится в папку «Загрузки»), после чего установите его на часы любым привычным способом (WearLoad, Bugjaeger, ADB и т.п.).
-
----
-
-## Что умеет (v0.4.2)
-
-### Телефон (Android 8.0+, arm64-v8a)
-- **Скидочные и бонусные карты:** сканирование штрих- и QR-кодов камерой, добавление из фото/галереи и вручную, свои обложки с встроенной обрезкой, заметки, ручная сортировка («Свой порядок»), быстрый поиск и максимальная яркость при показе кода.
-- **Визитки:** хранение контактов и фото визитки с двух сторон (лицевая + оборот по свайпу), офлайн-распознавание текста, добавление из QR-кода, быстрый звонок, СМС, почта, сайт и мессенджеры в одно нажатие.
-- **Резервные копии и темы:** локальный бэкап и восстановление (включая автокопии по расписанию), светлая, тёмная и чёрная AMOLED-тема.
-
-### Часы (Wear OS 3.0+)
-- **Карты на запястье:** быстрый список карт, чёткие штрих- и QR-коды с максимальной яркостью и отдельным таймером показа, прокрутка безелем/колёсиком.
-- **Плитка (Wear OS Tile) и компликация:** быстрый доступ к избранным картам прямо с главного экрана и переход к оплате с циферблата.
-- **Экран оплаты с таймером:** настройка обложки, длительности и вибрации, выбор стартового экрана (карты или оплата), режим «только карты» и перехват кнопок Google Wallet / Samsung Wallet.
-- **Синхронизация:** автоматическая передача карт и темы с телефона по официальному Wear OS Data Layer (без облаков и интернета).
+### Installing on Wear OS
+The Wear OS companion APK is **embedded directly inside the phone app**:
+1. Install Cardly on your Android phone.
+2. Open **Settings → Wear OS Watch → Save watch APK** — it saves `Cardly-0.4.3-watch.apk` to your phone's **Downloads** folder.
+3. Sideload it to your watch using your preferred tool (WearLoad, Bugjaeger, Wear Installer, ADB, etc.).
+4. Tap **Sync watch** in Cardly Settings — your loyalty cards sync automatically over Wear OS Data Layer (no cloud or internet needed).
 
 ---
 
-## Поддержать проект / Support
+## Features (v0.4.3)
 
-Приложение полностью бесплатное, с открытым исходным кодом и без рекламы. Если Cardly экономит время и приносит пользу — можно угостить автора кофе:
+### Phone (Android 8.0+, arm64-v8a)
+- **Loyalty & membership cards:** fast camera barcode/QR scanner, extract codes from photos/screenshots, manual entry, custom card covers with built-in perspective crop, front & back card photos, custom manual sort order, instant search, max brightness & optional NFC protection while scanning.
+- **Business cards:** store front & back photos (tap to flip), offline on-device OCR (English + Russian), vCard QR import & export, one-tap call, email, website, WhatsApp, Telegram, and save to phone contacts.
+- **Local backups & themes:** manual JSON backup/restore + scheduled auto-backups, Light / Dark / pure black AMOLED themes.
 
-- **[Поддержать через CloudTips (СБП / карты РФ)](https://pay.cloudtips.ru/p/29909eac)**
-
-*Cardly is free, open-source, and ad-free. If you find it useful, you can buy the author a coffee via [CloudTips](https://pay.cloudtips.ru/p/29909eac).*
-
----
-
-## Принципы проекта / Key Principles
-
-- Открытый исходный код (GNU GPL v3) — Open Source.
-- Полностью офлайн: без разрешения `INTERNET`, без аккаунтов, аналитики и рекламы.
-- Телефон и часы хранят данные локально и синхронизируются напрямую через Wear OS Data Layer.
-- [Catima](https://github.com/CatimaLoyalty/Android) — референс функций и UX.
-- Экран оплаты на часах основан на Mir Pay Wallet (`the-dise`, GPL-3.0).
+### Watch (Wear OS 3.0+)
+- **Cards on your wrist:** smooth bezel/crown scrolling, crisp 1D/2D barcodes (EAN-13, Code 128, QR, PDF417, Aztec, Data Matrix) at maximum brightness, optional barcode auto-close timer.
+- **Wear OS Tile & Complication:** quick-launch favorite cards right from your watch face carousel.
+- **Cards-only mode or Payment screen:** toggle the optional payment screen with countdown timer & haptics, choose your start screen, or hide it completely to keep only loyalty cards.
+- **Direct local sync:** syncs cards and AMOLED theme directly from your phone via official Wear OS Data Layer.
 
 ---
 
-## Модули / Modules
+## Support
 
-- `mobile` — приложение для телефона и планшета (Android 8.0+, `arm64-v8a`).
-- `wear` — приложение-компаньон для часов Wear OS (Wear OS 3.0+).
-- `core:model` — модели предметной области.
-- `core:data` — локальное хранилище и репозитории.
-- `core:sync` — синхронизация между телефоном и часами.
-- `core:barcode` — распознавание и генерация штрих-кодов.
+Cardly is completely free, open-source (GPL-3.0), and ad-free. If it saves you time at checkout and you'd like to buy the author a coffee:
 
-## Сторонние компоненты
+- **USDT (TRC-20 / Tron network):**
+  ```text
+  TVPQiBg6y6hu8hYAScKifCxzUHHzq4d5K2
+  ```
 
-- Tesseract / Tesseract4Android, Leptonica — Apache 2.0 (офлайн-распознавание текста визиток), модели `tessdata_fast` rus/eng — Apache 2.0.
-- Шрифт логотипа Pirata One — SIL Open Font License 1.1.
-- ZXing — Apache 2.0. Сканер кодов и документов Google (ML Kit / Play services) — условия Google.
+---
 
-## Лицензия
+## Key Principles
 
-GNU GPL v3 с разрешением на использование библиотек Google Play services — подробности в [`LICENSE`](LICENSE) и [`NOTICE.md`](NOTICE.md).
+- **100% Offline:** `INTERNET` permission is completely removed from release builds — your cards never leave your devices.
+- **Open Source:** GNU GPL v3 ([`LICENSE`](LICENSE), [`NOTICE.md`](NOTICE.md)).
+- Inspired by [Catima](https://github.com/CatimaLoyalty/Android); optional watch payment screen & card designs based on Mir Pay Wallet (`the-dise`, GPL-3.0).
+- Discussion & Russian community thread: [4PDA](https://4pda.to/forum/index.php?showtopic=1128694). Contact: `poluno4eff@gmail.com`.
+
+---
+
+## Modules
+
+- `mobile` — Android phone & tablet app (Android 8.0+, `arm64-v8a`).
+- `wear` — Wear OS companion app (Wear OS 3.0+).
+- `core:model` — domain models.
+- `core:data` — local Room database & repositories.
+- `core:sync` — phone ↔ watch Wear OS Data Layer sync.
+- `core:barcode` — barcode decoding & rendering.
+
+## Third-Party Components
+
+- Tesseract / Tesseract4Android, Leptonica — Apache 2.0 (offline business card OCR), `tessdata_fast` eng/rus models — Apache 2.0.
+- Pirata One logo font — SIL Open Font License 1.1.
+- ZXing — Apache 2.0. Google ML Kit / Play Services code & document scanners — Google terms.
+
+## License
+
+GNU GPL v3 with permission to link against Google Play services — see [`LICENSE`](LICENSE) and [`NOTICE.md`](NOTICE.md).

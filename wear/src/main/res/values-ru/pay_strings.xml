@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pay_accessibility_label">Cardly — оплата</string>
+    <string name="pay_accessibility_description">Открывать экран оплаты Cardly вместо Google Wallet (и при включении — вместо Samsung Wallet). Оплата проходит через выбранное в системе платёжное приложение.</string>
+    <string name="pay_complication_label">Оплата Cardly</string>
+    <string name="pay_complication_short">Оплата</string>
+    <string name="tile_label">Cardly</string>
+    <string name="tile_description">Быстрый доступ к экрану оплаты и избранным картам</string>
+    <string name="tile_no_cards">Нет карт</string>
+    <string name="tile_open_app">Открыть Cardly</string>
+    <string name="tile_all_cards">Все карты</string>
+
+    <string name="wear_loading">Загрузка…</string>
+    <string name="wear_empty_cards">Карты появятся после синхронизации с телефоном</string>
+    <string name="wear_searching">Поиск…</string>
+    <string name="wear_refresh">Обновить</string>
+    <string name="wear_open_on_phone">Откройте карту на телефоне</string>
+    <string name="wear_card_image_desc">Изображение карты %1$s</string>
+    <string name="wear_card_desc">Карта %1$s</string>
+    <string name="wear_card_code_desc">Код карты %1$s</string>
+
+    <string name="wear_pay_title">Оплата</string>
+    <string name="wear_nfc_off">NFC выключен</string>
+
+    <string name="wear_card_secret_garden">Лужайка</string>
+    <string name="wear_card_swiss_plum">Слива</string>
+    <string name="wear_card_light_coral">Коралл</string>
+    <string name="wear_card_spiced_nectarine">Нектарин</string>
+    <string name="wear_card_stargate_shimmer">Мерцание</string>
+    <string name="wear_card_vega_violet">Фиалка</string>
+    <string name="wear_card_wanderlust">Странник</string>
+    <string name="wear_card_custom">Своя карта</string>
+
+    <string name="wear_vib_25">Нежная</string>
+    <string name="wear_vib_50">Мягкая</string>
+    <string name="wear_vib_75">По умолчанию</string>
+    <string name="wear_vib_100">Прочная</string>
+    <string name="wear_vib_150">Энергичная</string>
+    <string name="wear_vib_200">Мощная</string>
+    <string name="wear_vib_300">Экстремальная</string>
+    <string name="wear_ms_fmt">%1$d мс</string>
+    <string name="wear_sec_fmt">%1$d с</string>
+
+    <string name="wear_settings_title">Настройки</string>
+    <string name="wear_choose_card">Выберите карту</string>
+    <string name="wear_pay_screen">Экран оплаты</string>
+    <string name="wear_pay_screen_on">В свайпах и плитке</string>
+    <string name="wear_pay_screen_off">Скрыт (только карты)</string>
+    <string name="wear_start_screen">Стартовый экран</string>
+    <string name="wear_start_cards">Скидочные карты</string>
+    <string name="wear_start_pay">Оплата</string>
+    <string name="wear_pay_timer">Таймер оплаты</string>
+    <string name="wear_timer_ring">Кольцо таймера</string>
+    <string name="wear_pay_card">Карта оплаты</string>
+    <string name="wear_barcode_timer">Таймер штрих-кода</string>
+    <string name="wear_barcode_timer_off">Выкл (вручную)</string>
+    <string name="wear_hdr_vibration">Вибрация</string>
+    <string name="wear_vib_edges">Начало и конец</string>
+    <string name="wear_vib_every">Каждую секунду</string>
+    <string name="wear_vib_intensity">Интенсивность</string>
+    <string name="wear_hdr_pay_button">Кнопка оплаты</string>
+    <string name="wear_intercept">Перехват кнопки</string>
+    <string name="wear_intercept_on">Вкл · спец. возможности</string>
+    <string name="wear_intercept_off">Выкл · открыть настройки</string>
+    <string name="wear_intercept_paused">Пауза · экран оплаты скрыт</string>
+    <string name="wear_samsung_wallet_sub">Для Galaxy Watch</string>
+    <string name="wear_hdr_sync">Синхронизация</string>
+    <string name="wear_sync_now">Обновить сейчас</string>
+    <string name="wear_sync_requesting">Запрос обновления…</string>
+    <string name="wear_sync_sent">Запрос отправлен</string>
+    <string name="wear_sync_no_phone">Нет связи с телефоном</string>
+    <string name="wear_phone_nearby">Телефон рядом</string>
+    <string name="wear_phone_offline">Нет связи</string>
+    <string name="wear_phone_checking">Проверка…</string>
+    <string name="wear_sync_never">ещё не было</string>
+    <string name="wear_sync_summary">%1$s · %2$d шт. · %3$s</string>
+    <string name="wear_about">О приложении</string>
+    <string name="wear_about_body">by Alex · poluno4eff\n\nСвободная программа\nGNU GPL v3, «как есть»\n\ngithub.com/poluno4eff-sketch/Cardly\n\nЭкран оплаты и дизайны карт:\nMir Pay Wallet (the-dise)</string>
+</resources>
