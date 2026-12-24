@@ -233,7 +233,7 @@
     <string name="settings_section_updates">Обновления</string>
     <string name="settings_section_about">О проекте</string>
     <string name="settings_support_title">Поддержать автора</string>
-    <string name="settings_support_sub_en">Поддержать в USDT · GitHub</string>
+    <string name="settings_support_sub_en">Поддержать в USDT (TRC-20) · GitHub</string>
     <string name="settings_support_sub_ru">Угостить кофе · CloudTips</string>
     <string name="settings_browser_failed">Не удалось открыть браузер</string>
     <string name="settings_licenses_title">Лицензии</string>

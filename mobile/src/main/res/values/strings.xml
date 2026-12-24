@@ -233,7 +233,7 @@
     <string name="settings_section_updates">Updates</string>
     <string name="settings_section_about">About</string>
     <string name="settings_support_title">Support the author</string>
-    <string name="settings_support_sub_en">Donate via USDT · GitHub</string>
+    <string name="settings_support_sub_en">Donate via USDT (TRC-20) · GitHub</string>
     <string name="settings_support_sub_ru">Buy a coffee · CloudTips</string>
     <string name="settings_browser_failed">Could not open browser</string>
     <string name="settings_licenses_title">Licenses</string>
