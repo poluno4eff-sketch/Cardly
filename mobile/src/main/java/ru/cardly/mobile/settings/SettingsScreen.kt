@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Nfc
@@ -324,6 +325,28 @@ fun SettingsScreen(
                 PanelRow(Icons.Filled.Save, Color(0xFF2ECC71), "Сохранить копию", null, onClick = onExport)
                 PanelDivider()
                 PanelRow(Icons.Filled.Restore, Color(0xFFFF8A3D), "Восстановить из копии", null, onClick = onImport)
+            }
+
+            SectionTitle("О проекте")
+            Panel {
+                PanelRow(
+                    icon = Icons.Filled.Favorite,
+                    tint = Color(0xFFFF6B81),
+                    title = "Поддержать автора",
+                    subtitle = "Угостить кофе · CloudTips",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://pay.cloudtips.ru/p/29909eac"),
+                                ),
+                            )
+                        }.onFailure {
+                            Toast.makeText(context, "Не удалось открыть браузер", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                )
             }
 
             Column(
