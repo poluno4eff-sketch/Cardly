@@ -5,6 +5,7 @@
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-3.0%2B-4285F4?logo=wearos&logoColor=white)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)
 [![Offline](https://img.shields.io/badge/Internet-Zero%20Permissions-informational)](#key-principles)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Get it on Obtainium](https://img.shields.io/badge/Get%20it%20on-Obtainium-6750A4)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22ru.cardly.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fpoluno4eff-sketch%2FCardly%22%2C%22author%22%3A%22poluno4eff-sketch%22%2C%22name%22%3A%22Cardly%22%7D)
 [![Support](https://img.shields.io/badge/Support-USDT%20(TRC--20)-26A17B)](#support)
 
 **[Русская версия README →](README.ru.md)**
@@ -39,7 +40,8 @@
 
 ## Download & Install
 
-- **[Download latest APK from GitHub Releases](https://github.com/poluno4eff-sketch/Cardly/releases/latest)** — also works great with **[Obtainium](https://github.com/ImranR98/Obtainium)** for direct release updates.
+- **[Download latest APK from GitHub Releases](https://github.com/poluno4eff-sketch/Cardly/releases/latest)**
+- **[One-tap install & updates via Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22ru.cardly.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fpoluno4eff-sketch%2FCardly%22%2C%22author%22%3A%22poluno4eff-sketch%22%2C%22name%22%3A%22Cardly%22%7D)**
 - Languages: **English** and **Russian** (switched automatically based on your phone & watch system language).
 
 ### Installing on Wear OS
