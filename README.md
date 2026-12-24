@@ -5,6 +5,7 @@
 [![Wear OS](https://img.shields.io/badge/Wear%20OS-3.0%2B-4285F4?logo=wearos&logoColor=white)](https://github.com/poluno4eff-sketch/Cardly/releases/latest)
 [![Offline](https://img.shields.io/badge/Internet-Not%20Required-informational)](#принципы-проекта)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Support](https://img.shields.io/badge/Support-CloudTips-FFDD2D?logo=buymeacoffee&logoColor=black)](https://pay.cloudtips.ru/p/29909eac)
 
 **Cardly by Alex** — полностью офлайн Android-приложение для хранения скидочных, бонусных, клубных карт и визиток с приложением-компаньоном для часов **Wear OS / Galaxy Watch**. Без аккаунтов, рекламы и доступа в интернет.
 
@@ -57,6 +58,16 @@
 - **Плитка (Wear OS Tile) и компликация:** быстрый доступ к избранным картам прямо с главного экрана и переход к оплате с циферблата.
 - **Экран оплаты с таймером:** настройка обложки, длительности и вибрации, выбор стартового экрана (карты или оплата), режим «только карты» и перехват кнопок Google Wallet / Samsung Wallet.
 - **Синхронизация:** автоматическая передача карт и темы с телефона по официальному Wear OS Data Layer (без облаков и интернета).
+
+---
+
+## Поддержать проект / Support
+
+Приложение полностью бесплатное, с открытым исходным кодом и без рекламы. Если Cardly экономит время и приносит пользу — можно угостить автора кофе:
+
+- **[Поддержать через CloudTips (СБП / карты РФ)](https://pay.cloudtips.ru/p/29909eac)**
+
+*Cardly is free, open-source, and ad-free. If you find it useful, you can buy the author a coffee via [CloudTips](https://pay.cloudtips.ru/p/29909eac).*
 
 ---
 
