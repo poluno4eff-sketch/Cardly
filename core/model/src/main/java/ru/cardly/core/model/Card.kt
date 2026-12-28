@@ -27,6 +27,7 @@ data class Card(
     val frontImagePath: String? = null,
     val backImagePath: String? = null,
     val showName: Boolean = true,
+    val colorArgb: Int? = null,
     val groupId: String? = null,
     val favorite: Boolean = false,
     val archived: Boolean = false,

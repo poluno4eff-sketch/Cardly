@@ -602,10 +602,12 @@ private fun CardlyApp(
                 source?.copy(
                     name = draft.name, barcodeValue = draft.number, barcodeFormat = format, cardNumber = draft.number,
                     note = draft.note, frontImagePath = image, backImagePath = back, favorite = draft.favorite, showName = showName,
+                    colorArgb = draft.colorArgb,
                     updatedAt = now, revision = source.revision + 1,
                 ) ?: Card(
                     id = id, name = draft.name, barcodeValue = draft.number, barcodeFormat = format, cardNumber = draft.number,
                     note = draft.note, frontImagePath = image, backImagePath = back, favorite = draft.favorite, showName = showName,
+                    colorArgb = draft.colorArgb,
                     createdAt = now, updatedAt = now, sortOrder = now,
                 ),
             )
@@ -875,7 +877,7 @@ private fun wearSignature(cards: List<Card>, settings: AppSettings): String = bu
     cards.forEach { card ->
         append('|').append(card.id).append('§').append(card.name).append('§').append(card.barcodeValue)
             .append('§').append(card.barcodeFormat).append('§').append(card.cardNumber).append('§').append(card.note)
-            .append('§').append(card.showName).append('§').append(card.favorite).append('§').append(card.sortOrder)
+            .append('§').append(card.showName).append('§').append(card.colorArgb ?: 0).append('§').append(card.favorite).append('§').append(card.sortOrder)
             .append('§').append(card.frontImagePath).append('§').append(card.backImagePath).append('§').append(card.updatedAt)
     }
 }

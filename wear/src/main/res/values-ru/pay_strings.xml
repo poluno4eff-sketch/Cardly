@@ -52,8 +52,14 @@
     <string name="wear_pay_timer">Таймер оплаты</string>
     <string name="wear_timer_ring">Кольцо таймера</string>
     <string name="wear_pay_card">Карта оплаты</string>
+    <string name="wear_pay_tap_app">Кошелёк по тапу</string>
+    <string name="wear_pay_tap_app_off">Выкл</string>
+    <string name="wear_pay_tap_app_empty">Платёжные приложения не найдены</string>
     <string name="wear_barcode_timer">Таймер штрих-кода</string>
     <string name="wear_barcode_timer_off">Выкл (вручную)</string>
+    <string name="wear_barcode_after">После таймера</string>
+    <string name="wear_barcode_after_list">К списку карт</string>
+    <string name="wear_barcode_after_close">Закрыть Cardly</string>
     <string name="wear_hdr_vibration">Вибрация</string>
     <string name="wear_vib_edges">Начало и конец</string>
     <string name="wear_vib_every">Каждую секунду</string>

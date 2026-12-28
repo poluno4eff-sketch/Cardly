@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.cardly.core.model.BusinessCard
 import ru.cardly.core.model.Card
+import ru.cardly.core.model.CardColors
 import ru.cardly.mobile.data.rememberImage
 import ru.cardly.mobile.ui.photoFrame
 import ru.cardly.mobile.ui.Brand
@@ -47,23 +48,18 @@ const val CARD_RATIO = 85.6f / 53.98f
 
 data class CardVisual(val colors: List<Color>, val accent: Color, val mark: String)
 
-private val palette = listOf(
-    listOf(Color(0xFF174EA6), Color(0xFF101D45)),
-    listOf(Color(0xFF6A1B9A), Color(0xFF2A0B45)),
-    listOf(Color(0xFF00897B), Color(0xFF00423A)),
-    listOf(Color(0xFFE65100), Color(0xFF7A2A00)),
-    listOf(Color(0xFFC2185B), Color(0xFF5E0B2C)),
-    listOf(Color(0xFF37474F), Color(0xFF151B1F)),
-)
-
-fun Card.visual(): CardVisual = when (name.trim().lowercase()) {
-    "лента" -> CardVisual(listOf(Color(0xFF075CAC), Color(0xFF073B86)), Color(0xFFFFC21A), "Л")
-    "магнит" -> CardVisual(listOf(Color(0xFFF20B21), Color(0xFFB60013)), Color.White, "М")
-    "пятёрочка", "пятерочка" -> CardVisual(listOf(Color(0xFF07933F), Color(0xFF005B2D)), Color(0xFFE72B31), "5")
-    else -> CardVisual(
-        palette[Math.floorMod(name.trim().lowercase().hashCode(), palette.size)],
-        Color.White.copy(alpha = 0.9f),
-        name.trim().take(1).uppercase().ifEmpty { "C" },
+fun Card.visual(): CardVisual {
+    val gradient = CardColors.resolveGradient(name = name, customColorArgb = colorArgb)
+    val mark = when (name.trim().lowercase()) {
+        "лента" -> "Л"
+        "магнит" -> "М"
+        "пятёрочка", "пятерочка" -> "5"
+        else -> name.trim().take(1).uppercase().ifEmpty { "C" }
+    }
+    return CardVisual(
+        colors = listOf(Color(gradient.startArgb), Color(gradient.endArgb)),
+        accent = Color(gradient.accentArgb),
+        mark = mark,
     )
 }
 

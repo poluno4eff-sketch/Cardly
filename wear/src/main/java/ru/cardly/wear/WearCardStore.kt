@@ -44,6 +44,7 @@ object WearCardStore {
                 put("frontImagePath", card.frontImagePath ?: JSONObject.NULL)
                 put("imageHash", hashById[card.id] ?: JSONObject.NULL)
                 put("showName", card.showName)
+                put("colorArgb", card.colorArgb ?: JSONObject.NULL)
                 put("favorite", card.favorite)
                 put("createdAt", card.createdAt)
                 put("updatedAt", card.updatedAt)
@@ -104,6 +105,8 @@ object WearCardStore {
                         .takeIf { it.isFile && it.length() > 0L }?.absolutePath
                     else -> null
                 }
+                val colorRaw = item.opt("colorArgb")
+                val colorArgb = if (colorRaw is Number) colorRaw.toInt() else null
                 add(
                     Card(
                         id = item.getString("id"),
@@ -116,6 +119,7 @@ object WearCardStore {
                         note = item.optString("note"),
                         frontImagePath = resolvedPath,
                         showName = item.optBoolean("showName", true),
+                        colorArgb = colorArgb,
                         favorite = item.optBoolean("favorite"),
                         createdAt = createdAt,
                         updatedAt = item.optLong("updatedAt", createdAt),

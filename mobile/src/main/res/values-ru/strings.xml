@@ -105,6 +105,9 @@
     <string name="card_format_qr">QR-код</string>
     <string name="card_format_unknown">неизвестный формат</string>
     <string name="card_show_name_over_photo">Название поверх фото</string>
+    <string name="card_color_title">Цвет карты</string>
+    <string name="card_color_auto">Авто</string>
+    <string name="card_color_custom">Выбранный цвет</string>
     <string name="card_note">Заметка</string>
     <string name="card_delete_button">Удалить карту</string>
     <string name="card_delete_title">Удалить карту?</string>

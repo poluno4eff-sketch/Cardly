@@ -119,6 +119,7 @@ object CardCatalogCodec {
                 .append(c.cardNumber).append('|')
                 .append(c.note.take(MAX_WIRE_NOTE_CHARS)).append('|')
                 .append(c.showName).append('|')
+                .append(c.colorArgb ?: 0).append('|')
                 .append(c.favorite).append('|')
                 .append(c.archived).append('|')
                 .append(c.sortOrder).append('|')
@@ -204,6 +205,7 @@ object CardCatalogCodec {
         putString("cardNumber", card.cardNumber)
         putString("note", card.note.take(MAX_WIRE_NOTE_CHARS))
         putBoolean("showName", card.showName)
+        card.colorArgb?.let { putInt("colorArgb", it) }
         card.groupId?.let { putString("groupId", it) }
         putBoolean("favorite", card.favorite)
         putBoolean("archived", card.archived)
@@ -230,7 +232,8 @@ object CardCatalogCodec {
         val card = Card(
             id = id, name = name, barcodeValue = barcodeValue, barcodeFormat = format,
             cardNumber = map.getString("cardNumber").orEmpty(), note = map.getString("note").orEmpty(),
-            frontImagePath = null, showName = map.getBoolean("showName", true), groupId = map.optionalString("groupId"),
+            frontImagePath = null, showName = map.getBoolean("showName", true),
+            colorArgb = map.optionalInt("colorArgb"), groupId = map.optionalString("groupId"),
             favorite = map.getBoolean("favorite", false), archived = map.getBoolean("archived", false),
             createdAt = map.getLong("createdAt", 0L), updatedAt = map.getLong("updatedAt", 0L),
             lastUsedAt = map.optionalLong("lastUsedAt"), useCount = map.getLong("useCount", 0L),
@@ -275,6 +278,7 @@ object CardCatalogCodec {
     }.getOrNull()
 
     private fun DataMap.optionalString(key: String): String? = if (containsKey(key)) getString(key) else null
+    private fun DataMap.optionalInt(key: String): Int? = if (containsKey(key)) getInt(key) else null
     private fun DataMap.optionalLong(key: String): Long? = if (containsKey(key)) getLong(key) else null
 }
 

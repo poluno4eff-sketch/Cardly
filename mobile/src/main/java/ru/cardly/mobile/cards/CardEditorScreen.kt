@@ -4,10 +4,12 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,17 +20,23 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.TextFields
@@ -72,6 +80,7 @@ import ru.cardly.core.barcode.canEncodeBarcode
 import ru.cardly.core.barcode.guessBarcodeFormat
 import ru.cardly.core.model.BarcodeFormat
 import ru.cardly.core.model.Card
+import ru.cardly.core.model.CardColors
 import ru.cardly.mobile.data.CardImages
 import ru.cardly.mobile.data.rememberImage
 import ru.cardly.mobile.home.CARD_RATIO
@@ -104,6 +113,7 @@ data class CardDraft(
     val note: String = source?.note.orEmpty(),
     val favorite: Boolean = source?.favorite ?: false,
     val showName: Boolean = source?.showName ?: true,
+    val colorArgb: Int? = source?.colorArgb,
     val stagedImage: String? = null,
     val removeImage: Boolean = false,
     val stagedBack: String? = null,
@@ -150,6 +160,7 @@ fun CardEditorScreen(
     sourceLoading: Boolean = false,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val latestSource by rememberUpdatedState(resolvedSource)
     val restoredFlag = remember { booleanArrayOf(false) }
@@ -158,7 +169,7 @@ fun CardEditorScreen(
             save = { d ->
                 listOf(
                     d.name, d.number, d.format?.name, d.note, d.favorite, d.showName,
-                    d.stagedImage, d.removeImage, d.stagedBack, d.removeBack,
+                    d.stagedImage, d.removeImage, d.stagedBack, d.removeBack, d.colorArgb,
                 )
             },
             restore = { l ->
@@ -175,6 +186,7 @@ fun CardEditorScreen(
                     removeImage = l[7] as Boolean,
                     stagedBack = l[8] as String?,
                     removeBack = l[9] as Boolean,
+                    colorArgb = l.getOrNull(10) as Int?,
                 )
             },
         )
@@ -240,7 +252,7 @@ fun CardEditorScreen(
 
     fun useImage(staged: String?, back: Boolean) {
         if (staged == null) {
-            Toast.makeText(context, context.getString(R.string.card_image_open_failed), Toast.LENGTH_SHORT).show(); return
+            Toast.makeText(context, resources.getString(R.string.card_image_open_failed), Toast.LENGTH_SHORT).show(); return
         }
         val oldStaged = if (back) draft.stagedBack else draft.stagedImage
         if (oldStaged != null) scope.launch(Dispatchers.IO) { CardImages.delete(oldStaged) }
@@ -253,7 +265,7 @@ fun CardEditorScreen(
             val found = withContext(Dispatchers.Default) { CardImages.load(staged, 2000)?.let { decodeBarcode(context, it) } }
             if (found != null && draft.number.isBlank()) {
                 applyScan(found)
-                Toast.makeText(context, context.getString(R.string.card_number_found_toast), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, resources.getString(R.string.card_number_found_toast), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -264,7 +276,7 @@ fun CardEditorScreen(
         scope.launch {
             val found = withContext(Dispatchers.Default) { CardImages.decodeUri(context, uri)?.let { decodeBarcode(context, it) } }
             busy = false
-            if (found != null) applyScan(found) else Toast.makeText(context, context.getString(R.string.card_code_not_found_toast), Toast.LENGTH_LONG).show()
+            if (found != null) applyScan(found) else Toast.makeText(context, resources.getString(R.string.card_code_not_found_toast), Toast.LENGTH_LONG).show()
         }
     }
     val photoCamera = rememberDocumentScanner(pages = 2) { uris ->
@@ -307,7 +319,14 @@ fun CardEditorScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val defaultCardName = stringResource(R.string.card_default_name)
-            val visual = Card(id = "", name = draft.name.ifBlank { defaultCardName }, barcodeValue = "", createdAt = 0, updatedAt = 0).visual()
+            val visual = Card(
+                id = "",
+                name = draft.name.ifBlank { defaultCardName },
+                barcodeValue = "",
+                colorArgb = draft.colorArgb,
+                createdAt = 0,
+                updatedAt = 0,
+            ).visual()
             HorizontalPager(state = sides, pageSpacing = 12.dp, modifier = Modifier.fillMaxWidth()) { page ->
                 val bitmap = if (page == 0) image else backImage
                 Box(
@@ -432,6 +451,11 @@ fun CardEditorScreen(
                         draft = draft.copy(showName = it)
                     }
                 }
+                PanelDivider()
+                CardColorPicker(
+                    selectedArgb = draft.colorArgb,
+                    onSelect = { draft = draft.copy(colorArgb = it) },
+                )
             }
 
             CardlyField(draft.note, { draft = draft.copy(note = it) }, stringResource(R.string.card_note), singleLine = false, minLines = 1)
@@ -459,4 +483,77 @@ fun CardEditorScreen(
         dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.common_stay)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
     )
+}
+
+@Composable
+private fun CardColorPicker(
+    selectedArgb: Int?,
+    onSelect: (Int?) -> Unit,
+) {
+    val accent = selectedArgb?.let(::Color) ?: Brand.cyan
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.Palette, null, Modifier.size(19.dp), tint = accent) }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(stringResource(R.string.card_color_title), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(if (selectedArgb == null) R.string.card_color_auto else R.string.card_color_custom),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        LazyRow(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            item(key = "auto") {
+                val selected = selectedArgb == null
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .border(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            shape = CircleShape,
+                        )
+                        .clickable { onSelect(null) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.AutoAwesome,
+                        stringResource(R.string.card_color_auto),
+                        Modifier.size(19.dp),
+                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            items(CardColors.PRESETS, key = { it }) { preset ->
+                val selected = selectedArgb == preset
+                val gradient = CardColors.gradientForCustomColor(preset)
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(Color(gradient.startArgb), Color(gradient.endArgb))))
+                        .then(
+                            if (selected) Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                        )
+                        .clickable { onSelect(preset) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(Icons.Filled.Check, stringResource(R.string.card_color_custom), Modifier.size(20.dp), tint = Color.White)
+                    }
+                }
+            }
+        }
+    }
 }

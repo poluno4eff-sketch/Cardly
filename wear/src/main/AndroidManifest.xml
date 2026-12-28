@@ -4,6 +4,16 @@
     <uses-feature android:name="android.hardware.type.watch" android:required="true" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Поиск установленных NFC-кошельков для опционального запуска с экрана оплаты (без QUERY_ALL_PACKAGES). -->
+    <queries>
+        <intent>
+            <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+        </intent>
+        <package android:name="ru.nspk.mirpay" />
+        <package android:name="com.google.android.apps.walletnfcrel" />
+        <package android:name="com.samsung.android.samsungpay.gear" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:usesCleartextTraffic="false"

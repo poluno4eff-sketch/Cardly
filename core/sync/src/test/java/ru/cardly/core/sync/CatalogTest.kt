@@ -4,6 +4,8 @@ import org.junit.Assert.*
 import org.junit.Test
 import ru.cardly.core.model.BarcodeFormat
 import ru.cardly.core.model.Card
+import ru.cardly.core.model.CardColors
+import ru.cardly.core.model.CardGradientArgb
 
 class CatalogTest {
     @Test fun onlyExplicitEmptyListCanClearCatalog() {
@@ -38,9 +40,28 @@ class CatalogTest {
         val hSame = CardCatalogCodec.computeCatalogHash(listOf(c1 to "aaa", c2 to null), settings)
         val hImg = CardCatalogCodec.computeCatalogHash(listOf(c1 to "bbb", c2 to null), settings)
         val hOrder = CardCatalogCodec.computeCatalogHash(listOf(c1.copy(sortOrder = 2) to "aaa", c2 to null), settings)
+        val hColor = CardCatalogCodec.computeCatalogHash(listOf(c1.copy(colorArgb = 0xFFD9162B.toInt()) to "aaa", c2 to null), settings)
         assertEquals(hBase, hSame)
         assertNotEquals(hBase, hImg)
         assertNotEquals(hBase, hOrder)
+        assertNotEquals(hBase, hColor)
+    }
+
+    @Test fun cardColorResolutionPrioritizesCustomColorOverBrandAndPhoto() {
+        val custom = 0xFF6A1B9A.toInt()
+        val photo = CardGradientArgb(0xFF112233.toInt(), 0xFF010203.toInt())
+        val customGrad = CardColors.resolveGradient("Лента", customColorArgb = custom, photoGradient = photo)
+        assertEquals(custom, customGrad.startArgb)
+
+        val brandGrad = CardColors.resolveGradient("Лента", customColorArgb = null, photoGradient = photo)
+        assertEquals(0xFF075CAC.toInt(), brandGrad.startArgb)
+
+        val photoGrad = CardColors.resolveGradient("Кофейня", customColorArgb = null, photoGradient = photo)
+        assertEquals(photo, photoGrad)
+
+        val fallback1 = CardColors.resolveGradient("Кофейня", customColorArgb = null, photoGradient = null)
+        val fallback2 = CardColors.resolveGradient("кофейня ", customColorArgb = null, photoGradient = null)
+        assertEquals(fallback1, fallback2)
     }
 
     @Test fun cardImagePathUsesPrefix() {

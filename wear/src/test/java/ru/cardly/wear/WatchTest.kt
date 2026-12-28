@@ -57,6 +57,33 @@ class WatchTest {
         assertFalse(shouldInterceptWallet(SAMSUNG_WALLET_PACKAGE, nowMs = 5000L, lastLaunchMs = 0L, interceptSamsung = true, payScreenEnabled = false))
         assertFalse(shouldInterceptWallet("com.example.other", nowMs = 5000L, lastLaunchMs = 0L, interceptSamsung = true))
         assertFalse(shouldInterceptWallet(null, nowMs = 5000L, lastLaunchMs = 0L))
+        assertFalse(shouldInterceptWallet(WALLET_PACKAGE, nowMs = 5000L, lastLaunchMs = 0L, suppressedUntilMs = 8000L))
+        assertTrue(shouldInterceptWallet(WALLET_PACKAGE, nowMs = 8000L, lastLaunchMs = 0L, suppressedUntilMs = 8000L))
+    }
+
+    @Test fun deadlineRemainingSecondsDoesNotResetAcrossPause() {
+        val deadline = 15_000L
+        assertEquals(15, remainingSeconds(deadline, 0L))
+        assertEquals(10, remainingSeconds(deadline, 5_000L))
+        assertEquals(10, remainingSeconds(deadline, 5_001L))
+        assertEquals(1, remainingSeconds(deadline, 14_999L))
+        assertEquals(0, remainingSeconds(deadline, 15_000L))
+        assertEquals(0, remainingSeconds(deadline, 25_000L))
+    }
+
+    @Test fun barcodeTimerAutoCloseRespectsSettingAndTileLaunch() {
+        assertFalse(shouldCloseAppAfterBarcodeTimer(closeAppSetting = false, openedFromTile = false))
+        assertTrue(shouldCloseAppAfterBarcodeTimer(closeAppSetting = true, openedFromTile = false))
+        assertTrue(shouldCloseAppAfterBarcodeTimer(closeAppSetting = false, openedFromTile = true))
+        assertTrue(shouldCloseAppAfterBarcodeTimer(closeAppSetting = true, openedFromTile = true))
+    }
+
+    @Test fun rotaryPageStepAppliesDirectionAndThreshold() {
+        assertEquals(0, rotaryPageStep(0f))
+        assertEquals(0, rotaryPageStep(19.9f))
+        assertEquals(0, rotaryPageStep(-19.9f))
+        assertEquals(-1, rotaryPageStep(-20f))
+        assertEquals(1, rotaryPageStep(20f))
     }
 
     @Test fun horizontalSwipeDismissAcceptsBothDirectionsAndRejectsTapsOrVerticalDrags() {

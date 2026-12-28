@@ -126,4 +126,17 @@ class BackupTest {
         assertEquals((1..25).toList(), decodedOrder)
         assertEquals("/tmp/restored_25.jpg", parsed.cards.last().frontImagePath)
     }
+
+    @Test fun parsesOptionalColorArgbField() {
+        val color = 0xFFD9162B.toInt()
+        val json = """{"format":"cardly-backup","version":3,"cards":[
+            {"id":"c1","name":"Цветная","barcodeValue":"1111","barcodeFormat":"CODE_128","colorArgb":$color},
+            {"id":"c2","name":"Авто","barcodeValue":"2222","barcodeFormat":"CODE_128","colorArgb":null},
+            {"id":"c3","name":"Старая","barcodeValue":"3333","barcodeFormat":"CODE_128"}
+        ]}"""
+        val parsed = Backup.parse(json.reader())
+        assertEquals(color, parsed.cards[0].colorArgb)
+        assertNull(parsed.cards[1].colorArgb)
+        assertNull(parsed.cards[2].colorArgb)
+    }
 }

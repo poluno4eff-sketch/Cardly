@@ -237,6 +237,7 @@ object PayCardImporter {
             CustomPayCard.clearCache()
             editor.putLong("imageUpdatedAt", maxOf(stamp, storedStamp)).apply()
             context.sendBroadcast(Intent(CustomPayCard.ACTION_UPDATED).setPackage(context.packageName))
+            runCatching { TileService.getUpdater(context).requestUpdate(CardlyTileService::class.java) }
         }
     }
 

@@ -105,6 +105,9 @@
     <string name="card_format_qr">QR code</string>
     <string name="card_format_unknown">unknown format</string>
     <string name="card_show_name_over_photo">Show name over photo</string>
+    <string name="card_color_title">Card color</string>
+    <string name="card_color_auto">Auto</string>
+    <string name="card_color_custom">Custom color</string>
     <string name="card_note">Note</string>
     <string name="card_delete_button">Delete card</string>
     <string name="card_delete_title">Delete card?</string>

@@ -15,6 +15,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
@@ -98,6 +99,7 @@ import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -201,12 +203,18 @@ val VIBRATION_LEVELS = listOf(
 )
 val TIMER_PRESETS = listOf(10, 15, 20, 30, 45, 60, 90)
 /** Таймер штрихкода дисконтной карты (0 — Выкл, карта остаётся открытой вручную). */
-val BARCODE_TIMER_PRESETS = listOf(15, 30, 60, 0)
+val BARCODE_TIMER_PRESETS = listOf(10, 15, 20, 30, 45, 60, 0)
+
+data class PaymentAppOption(
+    val packageName: String,
+    val label: String,
+)
 
 data class PaySettingsState(
     val payScreenEnabled: Boolean = true,
     val timerSeconds: Int = 15,
     val barcodeTimerSeconds: Int = 15,
+    val barcodeTimerClosesApp: Boolean = false,
     val card: PayCard = PayCard.SECRET_GARDEN,
     val haptic: Boolean = true,
     val everySecond: Boolean = false,
@@ -214,6 +222,7 @@ data class PaySettingsState(
     val ring: Boolean = true,
     val startOnCards: Boolean = false,
     val interceptSamsungWallet: Boolean = false,
+    val payTapAppPackage: String = "",
 ) {
     /** Индекс стартовой страницы в текущем наборе страниц. */
     val startPage: Int get() = if (!payScreenEnabled || startOnCards) 0 else 1
@@ -246,6 +255,7 @@ class PaySettings(context: Context) {
         } else {
             prefs.getInt("timer", 15)
         },
+        barcodeTimerClosesApp = prefs.getBoolean("barcodeTimerClosesApp", false),
         card = runCatching {
             PayCard.valueOf(prefs.getString("card", PayCard.SECRET_GARDEN.name).orEmpty())
         }.getOrDefault(PayCard.SECRET_GARDEN),
@@ -255,6 +265,7 @@ class PaySettings(context: Context) {
         ring = prefs.getBoolean("ring", true),
         startOnCards = prefs.getBoolean("startOnCards", false),
         interceptSamsungWallet = prefs.getBoolean("interceptSamsungWallet", false),
+        payTapAppPackage = prefs.getString("payTapAppPackage", "").orEmpty(),
     )
 
     private fun update(block: SharedPreferences.Editor.() -> Unit) {
@@ -277,9 +288,16 @@ class PaySettings(context: Context) {
         get() = _state.value.barcodeTimerSeconds
         set(value) = update { putInt("barcodeTimer", value) }
 
+    var barcodeTimerClosesApp: Boolean
+        get() = _state.value.barcodeTimerClosesApp
+        set(value) = update { putBoolean("barcodeTimerClosesApp", value) }
+
     var card: PayCard
         get() = _state.value.card
-        set(value) = update { putString("card", value.name) }
+        set(value) {
+            update { putString("card", value.name) }
+            runCatching { TileService.getUpdater(appContext).requestUpdate(CardlyTileService::class.java) }
+        }
 
     var haptic: Boolean
         get() = _state.value.haptic
@@ -305,6 +323,10 @@ class PaySettings(context: Context) {
     var interceptSamsungWallet: Boolean
         get() = _state.value.interceptSamsungWallet
         set(value) = update { putBoolean("interceptSamsungWallet", value) }
+
+    var payTapAppPackage: String
+        get() = _state.value.payTapAppPackage
+        set(value) = update { putString("payTapAppPackage", value) }
 
     /** Номер страницы стартового экрана в WearRoot. */
     val startPage: Int get() = _state.value.startPage
@@ -336,6 +358,92 @@ private fun isNfcEnabled(context: Context): Boolean? = runCatching {
     adapter.isEnabled
 }.getOrNull()
 
+private const val ACTION_HCE_SERVICE = "android.nfc.cardemulation.action.HOST_APDU_SERVICE"
+private val KNOWN_WALLET_PACKAGES = listOf(
+    "ru.nspk.mirpay",
+    WALLET_PACKAGE,
+    SAMSUNG_WALLET_PACKAGE,
+)
+private val EXCLUDED_WALLET_PACKAGES = setOf(
+    "com.google.android.gms",
+    "com.google.android.gsf",
+    "com.android.nfc",
+    "com.android.systemui",
+)
+
+/** Находит установленные на часах NFC-кошельки (через HCE-сервисы и известные пакеты). */
+internal fun installedPaymentApps(context: Context): List<PaymentAppOption> = runCatching {
+    val pm = context.packageManager
+    val candidates = LinkedHashSet<String>()
+    val services = if (Build.VERSION.SDK_INT >= 33) {
+        pm.queryIntentServices(Intent(ACTION_HCE_SERVICE), PackageManager.ResolveInfoFlags.of(0L))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.queryIntentServices(Intent(ACTION_HCE_SERVICE), 0)
+    }
+    services.forEach { info ->
+        val pkg = info.serviceInfo?.packageName
+        if (!pkg.isNullOrBlank()) candidates.add(pkg)
+    }
+    candidates.addAll(KNOWN_WALLET_PACKAGES)
+    candidates.remove(context.packageName)
+    candidates.removeAll(EXCLUDED_WALLET_PACKAGES)
+
+    candidates.mapNotNull { pkg ->
+        val launcherIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(pkg)
+        val activities = if (Build.VERSION.SDK_INT >= 33) {
+            pm.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, 0)
+        }
+        if (activities.isEmpty()) return@mapNotNull null
+        val appInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= 33) {
+                pm.getApplicationInfo(pkg, PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(pkg, 0)
+            }
+        }.getOrNull() ?: return@mapNotNull null
+        val label = pm.getApplicationLabel(appInfo).toString().trim().ifEmpty { pkg }
+        PaymentAppOption(packageName = pkg, label = label)
+    }.sortedBy { it.label.lowercase(Locale.getDefault()) }
+}.getOrDefault(emptyList())
+
+internal fun resolvePaymentAppLabel(context: Context, packageName: String): String? {
+    if (packageName.isBlank()) return null
+    return runCatching {
+        val pm = context.packageManager
+        val info = if (Build.VERSION.SDK_INT >= 33) {
+            pm.getApplicationInfo(packageName, PackageManager.ApplicationInfoFlags.of(0L))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.getApplicationInfo(packageName, 0)
+        }
+        pm.getApplicationLabel(info).toString().trim().ifEmpty { packageName }
+    }.getOrNull()
+}
+
+internal fun launchPaymentApp(context: Context, packageName: String): Boolean {
+    if (packageName.isBlank()) return false
+    return runCatching {
+        val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        PayAccessibilityService.suppressInterceptFor(5_000L)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
+}
+
+internal fun rotaryPageStep(accumulatedDelta: Float, threshold: Float = 20f): Int = when {
+    accumulatedDelta <= -threshold -> -1
+    accumulatedDelta >= threshold -> 1
+    else -> 0
+}
+
 // ---------- Экран оплаты ----------
 
 /**
@@ -343,12 +451,30 @@ private fun isNfcEnabled(context: Context): Boolean? = runCatching {
  * сюда приходит только остаток [left] из [total] секунд.
  */
 @Composable
-fun PayScreen(state: PaySettingsState, left: Int, total: Int) {
+fun PayScreen(
+    state: PaySettingsState,
+    left: Int,
+    total: Int,
+    active: Boolean = true,
+    onRotaryPage: (Int) -> Unit = {},
+    onLaunchWallet: () -> Unit = {},
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val isRound = LocalConfiguration.current.isScreenRound
     var revision by remember { mutableIntStateOf(0) }
     var nfcEnabled by remember { mutableStateOf(isNfcEnabled(context)) }
+    val focus = remember { FocusRequester() }
+    var rotaryAccum by remember { mutableStateOf(0f) }
+    var lastRotarySwitchMs by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(active) {
+        rotaryAccum = 0f
+        if (active) repeat(10) {
+            if (runCatching { focus.requestFocus() }.isSuccess) return@LaunchedEffect
+            delay(50)
+        }
+    }
 
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
@@ -376,7 +502,27 @@ fun PayScreen(state: PaySettingsState, left: Int, total: Int) {
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(card.color), Color.Black))),
+            .background(Brush.radialGradient(listOf(Color(card.color), Color.Black)))
+            .onRotaryScrollEvent { event ->
+                val delta = rotaryDelta(event.verticalScrollPixels, event.horizontalScrollPixels)
+                if (delta == 0f) return@onRotaryScrollEvent false
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastRotarySwitchMs < 350L) return@onRotaryScrollEvent true
+                rotaryAccum = if ((rotaryAccum > 0f && delta < 0f) || (rotaryAccum < 0f && delta > 0f)) {
+                    delta
+                } else {
+                    rotaryAccum + delta
+                }
+                val step = rotaryPageStep(rotaryAccum)
+                if (step != 0) {
+                    rotaryAccum = 0f
+                    lastRotarySwitchMs = now
+                    onRotaryPage(step)
+                }
+                true
+            }
+            .focusRequester(focus)
+            .focusable(),
     ) {
         val size = if (maxWidth < maxHeight) maxWidth else maxHeight
         // Кольцо оставшегося времени (на квадратном экране — рамка со скруглёнными углами).
@@ -424,10 +570,17 @@ fun PayScreen(state: PaySettingsState, left: Int, total: Int) {
                 )
             }
         }
+        val canTapWallet = state.payTapAppPackage.isNotBlank()
         PayCardImage(
             card, revision = revision,
             modifier = Modifier.align(Alignment.Center).width(size * 0.72f).aspectRatio(512f / 323f)
-                .shadow(16.dp, RoundedCornerShape(8.dp), clip = true, spotColor = Color.Black),
+                .shadow(16.dp, RoundedCornerShape(8.dp), clip = true, spotColor = Color.Black)
+                .then(
+                    if (canTapWallet) Modifier.clickable {
+                        onLaunchWallet()
+                        launchPaymentApp(context, state.payTapAppPackage)
+                    } else Modifier,
+                ),
         )
         // Поднято выше PageDots (которые сидят в bottom = 12.dp), чтобы точки никогда не перекрывали кольцо.
         Box(Modifier.align(Alignment.BottomCenter).padding(bottom = size * 0.115f)) { Counter(left) }
@@ -474,20 +627,27 @@ fun PaySettingsScreen(
     var lastSyncMs by remember { mutableLongStateOf(0L) }
     var cardsCount by remember { mutableIntStateOf(0) }
     var syncing by remember { mutableStateOf(false) }
-    var syncNote by remember { mutableStateOf<String?>(null) }
+    var syncNoteRes by remember { mutableStateOf<Int?>(null) }
 
     var choosingCard by remember { mutableStateOf(false) }
+    var choosingPayApp by remember { mutableStateOf(false) }
+    var paymentApps by remember { mutableStateOf<List<PaymentAppOption>>(emptyList()) }
+    var payAppLabel by remember { mutableStateOf<String?>(null) }
     var showAbout by remember { mutableStateOf(false) }
-    LaunchedEffect(choosingCard, showAbout) { onSubScreenChanged(choosingCard || showAbout) }
+    LaunchedEffect(choosingCard, choosingPayApp, showAbout) {
+        onSubScreenChanged(choosingCard || choosingPayApp || showAbout)
+    }
     DisposableEffect(Unit) { onDispose { onSubScreenChanged(false) } }
 
-    // Отдельные LazyListState для главного списка, выбора карты и «О приложении».
+    // Отдельные LazyListState для главного списка, выбора карты, кошелька и «О приложении».
     val mainListState = rememberLazyListState()
     val pickerListState = rememberLazyListState()
+    val payAppListState = rememberLazyListState()
     val aboutListState = rememberLazyListState()
     val activeListState = when {
         showAbout -> aboutListState
         choosingCard -> pickerListState
+        choosingPayApp -> payAppListState
         else -> mainListState
     }
 
@@ -497,11 +657,19 @@ fun PaySettingsScreen(
         val loadedCount = withContext(Dispatchers.IO) { WearCardStore.load(context).size }
         val loadedSync = withContext(Dispatchers.IO) { WearCardStore.lastSyncedAt(context) }
         val loadedPhone = withContext(Dispatchers.IO) { WatchSyncHelper.phoneStatus(context) }
+        val loadedApps = withContext(Dispatchers.IO) { installedPaymentApps(context) }
+        val resolvedLabel = withContext(Dispatchers.IO) { resolvePaymentAppLabel(context, state.payTapAppPackage) }
         customExists = loadedCustom
         accessibilityEnabled = loadedAcc
         cardsCount = loadedCount
         lastSyncMs = loadedSync
         phoneStatus = loadedPhone
+        paymentApps = loadedApps
+        payAppLabel = resolvedLabel
+    }
+
+    LaunchedEffect(state.payTapAppPackage) {
+        payAppLabel = withContext(Dispatchers.IO) { resolvePaymentAppLabel(context, state.payTapAppPackage) }
     }
 
     LaunchedEffect(active, cardRevision) {
@@ -533,14 +701,19 @@ fun PaySettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    BackHandler(enabled = active && (showAbout || choosingCard)) { showAbout = false; choosingCard = false }
-    LaunchedEffect(active) { if (!active) { showAbout = false; choosingCard = false } }
-    LaunchedEffect(resetSignal) { showAbout = false; choosingCard = false }
+    BackHandler(enabled = active && (showAbout || choosingCard || choosingPayApp)) {
+        showAbout = false
+        choosingCard = false
+        choosingPayApp = false
+    }
+    LaunchedEffect(active) { if (!active) { showAbout = false; choosingCard = false; choosingPayApp = false } }
+    LaunchedEffect(resetSignal) { showAbout = false; choosingCard = false; choosingPayApp = false }
 
     val focus = remember { FocusRequester() }
+    val locale = LocalLocale.current.platformLocale
     val syncSubtitle = when {
         syncing -> stringResource(R.string.wear_sync_requesting)
-        syncNote != null -> syncNote!!
+        syncNoteRes != null -> stringResource(syncNoteRes!!)
         else -> {
             val link = when (phoneStatus?.connected) {
                 true -> stringResource(R.string.wear_phone_nearby)
@@ -548,7 +721,7 @@ fun PaySettingsScreen(
                 null -> stringResource(R.string.wear_phone_checking)
             }
             val whenText = if (lastSyncMs > 0L) {
-                SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(lastSyncMs))
+                SimpleDateFormat("dd.MM HH:mm", locale).format(Date(lastSyncMs))
             } else stringResource(R.string.wear_sync_never)
             stringResource(R.string.wear_sync_summary, link, cardsCount, whenText)
         }
@@ -556,12 +729,13 @@ fun PaySettingsScreen(
 
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black)
-            .wearEdgeSwipeBack(enabled = active && (showAbout || choosingCard)) {
+            .wearEdgeSwipeBack(enabled = active && (showAbout || choosingCard || choosingPayApp)) {
                 showAbout = false
                 choosingCard = false
+                choosingPayApp = false
             },
     ) {
-        LaunchedEffect(choosingCard, showAbout, active) {
+        LaunchedEffect(choosingCard, choosingPayApp, showAbout, active) {
             if (active) repeat(10) {
                 if (runCatching { focus.requestFocus() }.isSuccess) return@LaunchedEffect
                 delay(50)
@@ -593,6 +767,53 @@ fun PaySettingsScreen(
                         Modifier.padding(horizontal = 8.dp).clickable { showAbout = false },
                         style = TextStyle(color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, textAlign = TextAlign.Center),
                     )
+                }
+            } else if (choosingPayApp) {
+                item(key = "pay_app_hdr") { Header(stringResource(R.string.wear_pay_tap_app)) }
+                item(key = "pay_app_off") {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .wearRoundEdge(payAppListState, "pay_app_off", viewportPx, isRound)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(if (state.payTapAppPackage.isBlank()) Color(0xFF2A3350) else Color(0xFF1C1C20))
+                            .clickable { settings.payTapAppPackage = ""; choosingPayApp = false }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(
+                            stringResource(R.string.wear_pay_tap_app_off),
+                            style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                        )
+                    }
+                }
+                if (paymentApps.isEmpty()) {
+                    item(key = "pay_app_empty") {
+                        BasicText(
+                            stringResource(R.string.wear_pay_tap_app_empty),
+                            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            style = TextStyle(color = Color.White.copy(alpha = 0.65f), fontSize = 12.sp, textAlign = TextAlign.Center),
+                        )
+                    }
+                } else {
+                    items(paymentApps, key = { it.packageName }) { option ->
+                        val selected = option.packageName == state.payTapAppPackage
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .wearRoundEdge(payAppListState, option.packageName, viewportPx, isRound)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (selected) Color(0xFF2A3350) else Color(0xFF1C1C20))
+                                .clickable { settings.payTapAppPackage = option.packageName; choosingPayApp = false }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                option.label,
+                                style = TextStyle(color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             } else if (choosingCard) {
                 item(key = "pick_hdr") { Header(stringResource(R.string.wear_choose_card)) }
@@ -656,6 +877,23 @@ fun PaySettingsScreen(
                             modifier = Modifier.wearRoundEdge(mainListState, "pay_card", viewportPx, isRound),
                         ) { choosingCard = true }
                     }
+                    item(key = "pay_tap_app") {
+                        val tapAppValue = if (state.payTapAppPackage.isBlank()) {
+                            stringResource(R.string.wear_pay_tap_app_off)
+                        } else {
+                            payAppLabel ?: state.payTapAppPackage
+                        }
+                        SettingChip(
+                            stringResource(R.string.wear_pay_tap_app),
+                            tapAppValue,
+                            modifier = Modifier.wearRoundEdge(mainListState, "pay_tap_app", viewportPx, isRound),
+                        ) {
+                            scope.launch {
+                                paymentApps = withContext(Dispatchers.IO) { installedPaymentApps(context) }
+                                choosingPayApp = true
+                            }
+                        }
+                    }
                 }
                 item(key = "barcode_timer") {
                     val label = if (state.barcodeTimerSeconds <= 0) stringResource(R.string.wear_barcode_timer_off) else stringResource(R.string.wear_sec_fmt, state.barcodeTimerSeconds)
@@ -667,6 +905,15 @@ fun PaySettingsScreen(
                         val idx = BARCODE_TIMER_PRESETS.indexOf(state.barcodeTimerSeconds)
                         val next = BARCODE_TIMER_PRESETS[(idx + 1) % BARCODE_TIMER_PRESETS.size]
                         settings.barcodeTimerSeconds = next
+                    }
+                }
+                if (state.barcodeTimerSeconds > 0) {
+                    item(key = "barcode_after") {
+                        SettingChip(
+                            stringResource(R.string.wear_barcode_after),
+                            stringResource(if (state.barcodeTimerClosesApp) R.string.wear_barcode_after_close else R.string.wear_barcode_after_list),
+                            modifier = Modifier.wearRoundEdge(mainListState, "barcode_after", viewportPx, isRound),
+                        ) { settings.barcodeTimerClosesApp = !state.barcodeTimerClosesApp }
                     }
                 }
                 if (state.payScreenEnabled) {
@@ -750,13 +997,13 @@ fun PaySettingsScreen(
                     ) {
                         if (!syncing) scope.launch {
                             syncing = true
-                            syncNote = null
+                            syncNoteRes = null
                             val ok = withContext(Dispatchers.IO) { WatchSyncHelper.requestPhoneSync(context) }
-                            syncNote = context.getString(if (ok) R.string.wear_sync_sent else R.string.wear_sync_no_phone)
+                            syncNoteRes = if (ok) R.string.wear_sync_sent else R.string.wear_sync_no_phone
                             syncing = false
                             refreshStatus()
                             delay(2500)
-                            syncNote = null
+                            syncNoteRes = null
                         }
                     }
                 }
@@ -856,8 +1103,10 @@ internal fun shouldInterceptWallet(
     interceptSamsung: Boolean = false,
     payScreenEnabled: Boolean = true,
     cooldownMs: Long = WALLET_INTERCEPT_COOLDOWN_MS,
+    suppressedUntilMs: Long = 0L,
 ): Boolean {
     if (!payScreenEnabled) return false
+    if (suppressedUntilMs > 0L && nowMs < suppressedUntilMs) return false
     val matchesPackage = packageName == WALLET_PACKAGE || (interceptSamsung && packageName == SAMSUNG_WALLET_PACKAGE)
     return matchesPackage && (lastLaunchMs == 0L || nowMs - lastLaunchMs >= cooldownMs)
 }
@@ -878,7 +1127,16 @@ class PayAccessibilityService : AccessibilityService() {
         val prefs = applicationContext.getSharedPreferences("pay_settings", Context.MODE_PRIVATE)
         val payEnabled = prefs.getBoolean("payScreenEnabled", true)
         val interceptSamsung = prefs.getBoolean("interceptSamsungWallet", false)
-        if (!shouldInterceptWallet(pkg, now, lastLaunchAt, interceptSamsung = interceptSamsung, payScreenEnabled = payEnabled)) return
+        if (
+            !shouldInterceptWallet(
+                packageName = pkg,
+                nowMs = now,
+                lastLaunchMs = lastLaunchAt,
+                interceptSamsung = interceptSamsung,
+                payScreenEnabled = payEnabled,
+                suppressedUntilMs = suppressUntilElapsedMs,
+            )
+        ) return
         lastLaunchAt = now
         runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
         pendingLaunch?.let(handler::removeCallbacks)
@@ -908,6 +1166,15 @@ class PayAccessibilityService : AccessibilityService() {
         pendingLaunch?.let(handler::removeCallbacks)
         pendingLaunch = null
         super.onDestroy()
+    }
+
+    companion object {
+        @Volatile
+        private var suppressUntilElapsedMs: Long = 0L
+
+        fun suppressInterceptFor(durationMs: Long) {
+            suppressUntilElapsedMs = SystemClock.elapsedRealtime() + durationMs.coerceAtLeast(0L)
+        }
     }
 }
 

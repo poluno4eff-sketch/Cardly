@@ -38,6 +38,7 @@ data class CardEntity(
     val frontImagePath: String?,
     val backImagePath: String?,
     @ColumnInfo(defaultValue = "1") val showName: Boolean = true,
+    @ColumnInfo(defaultValue = "NULL") val colorArgb: Int? = null,
     val groupId: String?,
     val favorite: Boolean,
     val archived: Boolean,
@@ -156,7 +157,7 @@ interface BusinessCardDao {
 
 @Database(
     entities = [CardEntity::class, BusinessCardEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class CardDatabase : RoomDatabase() {
@@ -184,6 +185,12 @@ abstract class CardDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cards ADD COLUMN colorArgb INTEGER DEFAULT NULL")
+            }
+        }
+
         @Volatile
         private var instance: CardDatabase? = null
 
@@ -193,7 +200,7 @@ abstract class CardDatabase : RoomDatabase() {
                     context.applicationContext,
                     CardDatabase::class.java,
                     "cardly.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }
@@ -317,6 +324,7 @@ fun Card.toEntity(): CardEntity = CardEntity(
     frontImagePath = frontImagePath,
     backImagePath = backImagePath,
     showName = showName,
+    colorArgb = colorArgb,
     groupId = groupId,
     favorite = favorite,
     archived = archived,
@@ -341,6 +349,7 @@ fun CardEntity.toModel(): Card = Card(
     frontImagePath = frontImagePath,
     backImagePath = backImagePath,
     showName = showName,
+    colorArgb = colorArgb,
     groupId = groupId,
     favorite = favorite,
     archived = archived,

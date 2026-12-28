@@ -66,6 +66,7 @@ object Backup {
                         put("id", card.id); put("name", card.name); put("barcodeValue", card.barcodeValue)
                         put("barcodeFormat", card.barcodeFormat.name); put("cardNumber", card.cardNumber); put("note", card.note)
                         put("showName", card.showName); put("groupId", card.groupId); put("favorite", card.favorite)
+                        card.colorArgb?.let { put("colorArgb", it) }
                         put("archived", card.archived); put("createdAt", card.createdAt); put("updatedAt", card.updatedAt)
                         put("lastUsedAt", card.lastUsedAt); put("useCount", card.useCount)
                         put("validFrom", card.validFrom); put("validUntil", card.validUntil)
@@ -152,6 +153,7 @@ object Backup {
         var frontImagePath: String? = null
         var backImagePath: String? = null
         var showName = true
+        var colorArgb: Int? = null
         var groupId: String? = null
         var favorite = false
         var archived = false
@@ -175,6 +177,7 @@ object Backup {
                 "frontImage" -> frontImagePath = jr.nextStringOrNull()?.takeIf(String::isNotBlank)?.let(image)
                 "backImage" -> backImagePath = jr.nextStringOrNull()?.takeIf(String::isNotBlank)?.let(image)
                 "showName" -> showName = jr.nextBooleanOrNull() ?: true
+                "colorArgb" -> colorArgb = jr.nextLongOrNull()?.toInt()
                 "groupId" -> groupId = jr.nextStringOrNull()?.ifBlank { null }
                 "favorite" -> favorite = jr.nextBooleanOrNull() ?: false
                 "archived" -> archived = jr.nextBooleanOrNull() ?: false
@@ -204,6 +207,7 @@ object Backup {
             frontImagePath = frontImagePath,
             backImagePath = backImagePath,
             showName = showName,
+            colorArgb = colorArgb,
             groupId = groupId,
             favorite = favorite,
             archived = archived,

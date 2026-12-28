@@ -52,8 +52,14 @@
     <string name="wear_pay_timer">Payment timer</string>
     <string name="wear_timer_ring">Timer ring</string>
     <string name="wear_pay_card">Payment card</string>
+    <string name="wear_pay_tap_app">Tap card for wallet</string>
+    <string name="wear_pay_tap_app_off">Off</string>
+    <string name="wear_pay_tap_app_empty">No payment apps found</string>
     <string name="wear_barcode_timer">Barcode timer</string>
     <string name="wear_barcode_timer_off">Off (manual)</string>
+    <string name="wear_barcode_after">After barcode timer</string>
+    <string name="wear_barcode_after_list">Back to cards</string>
+    <string name="wear_barcode_after_close">Close Cardly</string>
     <string name="wear_hdr_vibration">Vibration</string>
     <string name="wear_vib_edges">Start &amp; end</string>
     <string name="wear_vib_every">Every second</string>

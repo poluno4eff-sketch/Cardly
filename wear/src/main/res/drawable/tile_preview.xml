@@ -7,32 +7,49 @@
     <path
         android:fillColor="#000000"
         android:pathData="M0,0h192v192h-192z" />
-    <!-- Кнопка «Оплата» -->
+    <!-- Карточка «Оплата» с мини-обложкой карты оплаты -->
     <path
-        android:fillColor="#176BFF"
-        android:pathData="M48,28h96a16,16 0,0 1,16 16v0a16,16 0,0 1,-16 16h-96a16,16 0,0 1,-16 -16v0a16,16 0,0 1,16 -16z" />
+        android:fillColor="#0D8A4E"
+        android:pathData="M42,14h108a13,13 0,0 1,13 13v8a13,13 0,0 1,-13 13h-108a13,13 0,0 1,-13 -13v-8a13,13 0,0 1,13 -13z" />
+    <path
+        android:fillColor="#18B86B"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.1"
+        android:pathData="M41,21h27a4,4 0,0 1,4 4v12a4,4 0,0 1,-4 4h-27a4,4 0,0 1,-4 -4v-12a4,4 0,0 1,4 -4z" />
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M72,42h48a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-48a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
-    <!-- Карта 1 -->
+        android:pathData="M81,29h52a2.2,2.2 0,0 1,2.2 2.2v0a2.2,2.2 0,0 1,-2.2 2.2h-52a2.2,2.2 0,0 1,-2.2 -2.2v0a2.2,2.2 0,0 1,2.2 -2.2z" />
+    <!-- Карта 1 (объёмная с мини-обложкой) -->
     <path
         android:fillColor="#075CAC"
-        android:pathData="M36,68h120a15,15 0,0 1,15 15v0a15,15 0,0 1,-15 15h-120a15,15 0,0 1,-15 -15v0a15,15 0,0 1,15 -15z" />
+        android:pathData="M28,53h136a14,14 0,0 1,14 14v14a14,14 0,0 1,-14 14h-136a14,14 0,0 1,-14 -14v-14a14,14 0,0 1,14 -14z" />
     <path
-        android:fillColor="#D9FFFFFF"
-        android:pathData="M62,81h68a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-68a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
-    <!-- Карта 2 -->
+        android:fillColor="#FFC21A"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2"
+        android:pathData="M26,61h35a5,5 0,0 1,5 5v15a5,5 0,0 1,-5 5h-35a5,5 0,0 1,-5 -5v-15a5,5 0,0 1,5 -5z" />
     <path
-        android:fillColor="#077E36"
-        android:pathData="M36,104h120a15,15 0,0 1,15 15v0a15,15 0,0 1,-15 15h-120a15,15 0,0 1,-15 -15v0a15,15 0,0 1,15 -15z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,72h68a2.5,2.5 0,0 1,2.5 2.5v0a2.5,2.5 0,0 1,-2.5 2.5h-68a2.5,2.5 0,0 1,-2.5 -2.5v0a2.5,2.5 0,0 1,2.5 -2.5z" />
+    <!-- Карта 2 (объёмная с мини-обложкой) -->
     <path
-        android:fillColor="#D9FFFFFF"
-        android:pathData="M56,117h80a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-80a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+        android:fillColor="#07893A"
+        android:pathData="M28,100h136a14,14 0,0 1,14 14v14a14,14 0,0 1,-14 14h-136a14,14 0,0 1,-14 -14v-14a14,14 0,0 1,14 -14z" />
+    <path
+        android:fillColor="#E72B31"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2"
+        android:pathData="M26,108h35a5,5 0,0 1,5 5v15a5,5 0,0 1,-5 5h-35a5,5 0,0 1,-5 -5v-15a5,5 0,0 1,5 -5z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M77,119h76a2.5,2.5 0,0 1,2.5 2.5v0a2.5,2.5 0,0 1,-2.5 2.5h-76a2.5,2.5 0,0 1,-2.5 -2.5v0a2.5,2.5 0,0 1,2.5 -2.5z" />
     <!-- Кнопка «Все карты» -->
     <path
-        android:fillColor="#20232D"
-        android:pathData="M54,140h84a13,13 0,0 1,13 13v0a13,13 0,0 1,-13 13h-84a13,13 0,0 1,-13 -13v0a13,13 0,0 1,13 -13z" />
+        android:fillColor="#222736"
+        android:strokeColor="#3A4358"
+        android:strokeWidth="1"
+        android:pathData="M60,150h72a12,12 0,0 1,12 12v0a12,12 0,0 1,-12 12h-72a12,12 0,0 1,-12 -12v0a12,12 0,0 1,12 -12z" />
     <path
-        android:fillColor="#8AB4FF"
-        android:pathData="M74,151h44a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-44a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
+        android:fillColor="#9AC0FF"
+        android:pathData="M74,160h44a2,2 0,0 1,2 2v0a2,2 0,0 1,-2 2h-44a2,2 0,0 1,-2 -2v0a2,2 0,0 1,2 -2z" />
 </vector>

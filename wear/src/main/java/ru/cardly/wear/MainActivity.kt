@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.LruCache
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -50,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -98,6 +100,7 @@ import kotlinx.coroutines.withContext
 import ru.cardly.core.barcode.BarcodeBitmapRenderer
 import ru.cardly.core.barcode.isSquare
 import ru.cardly.core.model.Card
+import ru.cardly.core.model.CardGradientArgb
 
 internal const val OPEN_PAYMENT = "ru.cardly.wear.OPEN_PAYMENT"
 internal const val OPEN_CARDS = "ru.cardly.wear.OPEN_CARDS"
@@ -128,6 +131,17 @@ internal fun shouldRunTimer(
     barcodeTimerSeconds: Int,
 ): Boolean = resumed && (currentPage == WearPage.PAY || (cardOpen && currentPage == WearPage.CARDS && barcodeTimerSeconds > 0))
 
+internal fun remainingSeconds(deadlineElapsedMs: Long, nowElapsedMs: Long): Int {
+    val remMs = deadlineElapsedMs - nowElapsedMs
+    if (remMs <= 0L) return 0
+    return ((remMs + 999L) / 1000L).toInt()
+}
+
+internal fun shouldCloseAppAfterBarcodeTimer(
+    closeAppSetting: Boolean,
+    openedFromTile: Boolean,
+): Boolean = closeAppSetting || openedFromTile
+
 internal fun rotaryDelta(vertical: Float, horizontal: Float): Float =
     if (vertical != 0f) vertical else horizontal
 
@@ -136,7 +150,7 @@ internal fun shouldDismissByHorizontalSwipe(dx: Float, dy: Float, minDragPx: Flo
 
 internal data class CachedWearThumb(
     val bitmap: Bitmap,
-    val colors: List<Color>?,
+    val photoGradient: CardGradientArgb?,
 )
 
 internal object WearThumbCache {
@@ -148,7 +162,7 @@ internal object WearThumbCache {
         val bitmap = runCatching {
             BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 2 })
         }.getOrNull() ?: return null
-        val entry = CachedWearThumb(bitmap, photoColors(bitmap))
+        val entry = CachedWearThumb(bitmap, WearCardVisuals.extractPhotoGradient(bitmap))
         synchronized(cache) { cache.put(key, entry) }
         return entry
     }
@@ -176,9 +190,21 @@ class MainActivity : ComponentActivity() {
             WearRoot(
                 request = launchRequest,
                 resumed = resumed,
-                onTimerEnd = { if (!isFinishing && !isDestroyed && resumed) finish() },
+                onTimerEnd = ::exitToWatchFace,
             )
         }
+    }
+
+    private fun exitToWatchFace() {
+        if (isFinishing || isDestroyed || !resumed) return
+        runCatching {
+            startActivity(
+                Intent(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+        finish()
     }
 
     override fun onResume() {
@@ -239,11 +265,14 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
         pageCount = { pages.size },
     )
     var cardOpen by remember { mutableStateOf(false) }
+    var openedFromTile by remember { mutableStateOf(false) }
     var settingsSubOpen by remember { mutableStateOf(false) }
     var openCardIdRequest by remember { mutableStateOf<String?>(null) }
     var openCardNonce by remember { mutableIntStateOf(0) }
     var closeCardNonce by remember { mutableIntStateOf(0) }
     var restartKey by remember { mutableIntStateOf(0) }
+    var handledRequestNonce by remember { mutableIntStateOf(0) }
+    var suppressTapRestartUntilMs by remember { mutableLongStateOf(0L) }
 
     // Фоновое дотягивание уже опубликованного каталога и обложки оплаты сразу при запуске приложения
     // (в том числе когда стартовой страницей выбрана «Оплата»).
@@ -257,17 +286,21 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
 
     // Реагируем на новый Intent (ярлык, компликация, кнопка оплаты, плитка Tile).
     LaunchedEffect(request.nonce) {
+        val isSubsequentIntent = handledRequestNonce != 0
+        handledRequestNonce = request.nonce
         if (!request.cardId.isNullOrBlank()) {
+            openedFromTile = true
             openCardIdRequest = request.cardId
             openCardNonce++
             if (pager.currentPage != 0) pager.scrollToPage(0)
         } else {
+            openedFromTile = false
             cardOpen = false
             openCardIdRequest = null
             val target = launchPage(request.action, payState.startPage, payState.payScreenEnabled)
             if (pager.currentPage != target) pager.scrollToPage(target)
         }
-        restartKey++
+        if (isSubsequentIntent) restartKey++
     }
 
     // Если экран оплаты выключили, корректируем текущий индекс пейджера.
@@ -282,35 +315,81 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
     }
 
     // Раздельные таймеры для экрана оплаты и для экрана штрихкода.
+    // Храним дедлайн по elapsedRealtime(), чтобы краткий уход в фон (например, всплытие Mir Pay при NFC-оплате)
+    // не сбрасывал таймер заново на полный срок.
     val currentPage = pages.getOrElse(pager.settledPage) { WearPage.CARDS }
     val activeTotal = when {
         currentPage == WearPage.PAY -> payState.timerSeconds
         cardOpen && currentPage == WearPage.CARDS -> payState.barcodeTimerSeconds
         else -> 0
     }
+    val timerSessionKey = remember(currentPage, cardOpen, activeTotal, restartKey) {
+        if (activeTotal > 0 && (currentPage == WearPage.PAY || (cardOpen && currentPage == WearPage.CARDS))) {
+            "${currentPage.name}:$cardOpen:$activeTotal:$restartKey"
+        } else {
+            null
+        }
+    }
+    var lastTimerSessionKey by remember { mutableStateOf<String?>(null) }
+    var timerDeadlineMs by remember { mutableLongStateOf(0L) }
     var total by remember { mutableIntStateOf(activeTotal.coerceAtLeast(1)) }
     var left by remember { mutableIntStateOf(activeTotal.coerceAtLeast(1)) }
     val timed = shouldRunTimer(resumed, currentPage, cardOpen, payState.barcodeTimerSeconds)
     val timedState by rememberUpdatedState(timed)
 
-    LaunchedEffect(resumed, currentPage, cardOpen, payState.timerSeconds, payState.barcodeTimerSeconds, restartKey) {
-        if (!timed) return@LaunchedEffect
-        total = activeTotal.coerceAtLeast(1)
-        left = total
+    LaunchedEffect(resumed, timerSessionKey) {
+        if (timerSessionKey == null) {
+            lastTimerSessionKey = null
+            timerDeadlineMs = 0L
+            return@LaunchedEffect
+        }
         val onPay = currentPage == WearPage.PAY
+        val freshSession = timerSessionKey != lastTimerSessionKey
+        if (freshSession) {
+            lastTimerSessionKey = timerSessionKey
+            total = activeTotal.coerceAtLeast(1)
+            timerDeadlineMs = SystemClock.elapsedRealtime() + total * 1000L
+            left = total
+        }
+        if (!resumed) return@LaunchedEffect
+
         val vibrator = context.vibrator()
         val edges = payState.haptic && onPay
         val every = payState.everySecond && onPay
         val ms = payState.vibrationMs
-        if (shouldPulse(left, total, edges, every)) vibrator?.pulse(ms)
-        repeat(total) {
-            delay(1000)
-            left -= 1
-            if (shouldPulse(left, total, edges, every)) vibrator?.pulse(ms)
+
+        var currentLeft = remainingSeconds(timerDeadlineMs, SystemClock.elapsedRealtime()).coerceAtMost(total)
+        left = currentLeft
+        if (freshSession && currentLeft > 0 && shouldPulse(currentLeft, total, edges, every)) {
+            vibrator?.pulse(ms)
         }
-        if (onPay) onTimerEnd() else {
-            // На экране штрихкода по истечении таймера закрываем карту, а не всё приложение.
+
+        while (currentLeft > 0) {
+            val now = SystemClock.elapsedRealtime()
+            val remMs = (timerDeadlineMs - now).coerceAtLeast(0L)
+            if (remMs <= 0L) {
+                currentLeft = 0
+                left = 0
+                break
+            }
+            val nextBoundaryMs = ((currentLeft - 1).coerceAtLeast(0)) * 1000L
+            val sleepMs = (remMs - nextBoundaryMs).coerceIn(50L, 1000L)
+            delay(sleepMs)
+            currentLeft = remainingSeconds(timerDeadlineMs, SystemClock.elapsedRealtime()).coerceAtMost(total)
+            left = currentLeft
+            if (shouldPulse(currentLeft, total, edges, every)) {
+                vibrator?.pulse(ms)
+            }
+        }
+
+        if (onPay) {
+            onTimerEnd()
+        } else if (shouldCloseAppAfterBarcodeTimer(payState.barcodeTimerClosesApp, openedFromTile)) {
+            onTimerEnd()
+        } else {
+            // На экране штрихкода по истечении таймера возвращаемся к списку карт.
             cardOpen = false
+            openedFromTile = false
             openCardIdRequest = null
             closeCardNonce++
         }
@@ -324,7 +403,7 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
         onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    // Перезапуск таймера ТОЛЬКО при осознанном тапе (а не на Press перед горизонтальным свайпом!).
+    // Перезапуск таймера ТОЛЬКО при осознанном тапе (а не на Press перед горизонтальным свайпом и не при запуске кошелька).
     // На первой странице (CARDS без открытой карты) свайп от левого края закрывает приложение (для часов без кнопки «Назад»).
     Box(
         Modifier.fillMaxSize().background(Color.Black)
@@ -337,7 +416,7 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = initialPass)
                     val up = waitForUpOrCancellation(pass = initialPass)
-                    if (up != null && timedState) {
+                    if (up != null && timedState && SystemClock.elapsedRealtime() >= suppressTapRestartUntilMs) {
                         val moved = (up.position - down.position).getDistance()
                         if (moved < slop) restartKey++
                     }
@@ -358,11 +437,28 @@ private fun WearRoot(request: LaunchRequest, resumed: Boolean, onTimerEnd: () ->
                     openCardNonce = openCardNonce,
                     closeCardNonce = closeCardNonce,
                     onOpenCardConsumed = { openCardIdRequest = null },
-                    onDetailChanged = { cardOpen = it },
+                    onDetailChanged = { isOpen ->
+                        if (cardOpen && !isOpen) openedFromTile = false
+                        cardOpen = isOpen
+                    },
                     onActivity = { if (timedState) restartKey++ },
                     barcodeSecondsLeft = if (cardOpen && payState.barcodeTimerSeconds > 0) left else null,
                 )
-                WearPage.PAY -> PayScreen(payState, left = left, total = total)
+                WearPage.PAY -> PayScreen(
+                    state = payState,
+                    left = left,
+                    total = total,
+                    active = currentPage == WearPage.PAY,
+                    onRotaryPage = { step ->
+                        scope.launch {
+                            val target = (pager.currentPage + step).coerceIn(0, pages.lastIndex)
+                            if (target != pager.currentPage) pager.animateScrollToPage(target)
+                        }
+                    },
+                    onLaunchWallet = {
+                        suppressTapRestartUntilMs = SystemClock.elapsedRealtime() + 800L
+                    },
+                )
                 WearPage.SETTINGS -> PaySettingsScreen(
                     settings = pay,
                     version = version,
@@ -741,46 +837,6 @@ internal fun WearScrollIndicator(listState: LazyListState) {
     }
 }
 
-private val wearPalette = listOf(
-    listOf(Color(0xFF174EA6), Color(0xFF101D45)),
-    listOf(Color(0xFF6A1B9A), Color(0xFF2A0B45)),
-    listOf(Color(0xFF00897B), Color(0xFF00423A)),
-    listOf(Color(0xFFE65100), Color(0xFF7A2A00)),
-    listOf(Color(0xFFC2185B), Color(0xFF5E0B2C)),
-    listOf(Color(0xFF37474F), Color(0xFF151B1F)),
-)
-
-private fun Card.wearColors(cachedPhotoColors: List<Color>?): List<Color> = when (name.trim().lowercase()) {
-    "лента" -> listOf(Color(0xFF075CAC), Color(0xFF073B86))
-    "магнит" -> listOf(Color(0xFFF20B21), Color(0xFFB60013))
-    "пятёрочка", "пятерочка" -> listOf(Color(0xFF07933F), Color(0xFF005B2D))
-    else -> cachedPhotoColors ?: wearPalette[Math.floorMod(name.trim().lowercase().hashCode(), wearPalette.size)]
-}
-
-private fun photoColors(image: Bitmap): List<Color>? = runCatching {
-    val small = Bitmap.createScaledBitmap(image, 24, 16, true)
-    try {
-        val buckets = IntArray(12); val sums = Array(12) { FloatArray(3) }
-        val hsv = FloatArray(3)
-        for (y in 0 until small.height) for (x in 0 until small.width) {
-            val c = small.getPixel(x, y)
-            android.graphics.Color.colorToHSV(c, hsv)
-            if (hsv[1] < 0.25f || hsv[2] < 0.2f) continue
-            val b = (hsv[0] / 30f).toInt().coerceIn(0, 11)
-            buckets[b]++; sums[b][0] += hsv[0]; sums[b][1] += hsv[1]; sums[b][2] += hsv[2]
-        }
-        val best = buckets.indices.maxByOrNull { buckets[it] } ?: return@runCatching null
-        if (buckets[best] < 12) return@runCatching null
-        val n = buckets[best].toFloat()
-        val hue = sums[best][0] / n; val sat = (sums[best][1] / n).coerceIn(0.45f, 0.9f)
-        val top = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 0.62f))
-        val bottom = android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 0.32f))
-        listOf(Color(top), Color(bottom))
-    } finally {
-        if (small !== image) small.recycle()
-    }
-}.getOrNull()
-
 @Composable
 private fun WearCardRow(card: Card, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val thumb by produceState<CachedWearThumb?>(null, card.frontImagePath, card.updatedAt) {
@@ -788,7 +844,10 @@ private fun WearCardRow(card: Card, modifier: Modifier = Modifier, onClick: () -
         value = if (path == null) null else withContext(Dispatchers.IO) { WearThumbCache.load(path, card.updatedAt) }
     }
     val image = thumb?.bitmap
-    val colors = remember(card.name, thumb) { card.wearColors(thumb?.colors) }
+    val colors = remember(card.name, card.colorArgb, thumb) {
+        val gradient = WearCardVisuals.resolveGradient(card, cachedPhotoGradient = thumb?.photoGradient)
+        listOf(Color(gradient.startArgb), Color(gradient.endArgb))
+    }
     Row(
         modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(16.dp))
             .background(Brush.horizontalGradient(colors)).clickable(onClick = onClick)
