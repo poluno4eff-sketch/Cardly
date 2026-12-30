@@ -18,8 +18,8 @@ android {
         applicationId = "ru.cardly.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.4.7"
+        versionCode = 23
+        versionName = "0.4.8"
     }
 
     buildFeatures { compose = true }

@@ -20,8 +20,8 @@ android {
         applicationId = "ru.cardly.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.4.7"
+        versionCode = 23
+        versionName = "0.4.8"
         buildConfigField("boolean", "PUBLIC_EDITION", "true")
         // Распознавание визиток (Tesseract) содержит нативный код.
         ndk { abiFilters += listOf("arm64-v8a") }

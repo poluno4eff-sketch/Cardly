@@ -112,11 +112,26 @@ fun CardTile(card: Card, modifier: Modifier, onClick: () -> Unit, onLongClick: (
     }
 }
 
+internal fun previewContactPhones(contact: BusinessCard, compact: Boolean): List<String> {
+    val phones = contact.phones.map(String::trim).filter(String::isNotEmpty)
+    if (phones.isEmpty()) return emptyList()
+    val titleIsPhone = contact.fullName.isBlank() && contact.company.isBlank()
+    val visible = if (titleIsPhone) phones.drop(1) else phones
+    val hasCompanyRow = contact.company.isNotBlank() && contact.fullName.isNotBlank()
+    val limit = when {
+        !compact -> 2
+        contact.position.isBlank() && !hasCompanyRow -> 2
+        else -> 1
+    }
+    return visible.take(limit)
+}
+
 /** Плитка визитки: фото визитки или аккуратная «бумажная» карточка с данными. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ContactTile(contact: BusinessCard, modifier: Modifier, compact: Boolean, showPhoto: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     val image by rememberImage(if (showPhoto) contact.frontImagePath else null, 1080)
+    val previewPhones = previewContactPhones(contact, compact)
     Box(
         modifier.clip(RoundedCornerShape(22.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF2B2F3A), Color(0xFF15171D)))).photoFrame(22.dp)
@@ -143,13 +158,23 @@ fun ContactTile(contact: BusinessCard, modifier: Modifier, compact: Boolean, sho
                 }
                 Column {
                     if (contact.company.isNotBlank() && contact.fullName.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Business, null, Modifier.size(16.dp), tint = Brand.cyan)
+                        Icon(Icons.Filled.Business, null, Modifier.size(if (compact) 14.dp else 16.dp), tint = Brand.cyan)
                         Text(contact.company, Modifier.padding(start = 6.dp), color = Color.White.copy(alpha = 0.86f), fontSize = if (compact) 12.sp else 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    contact.phones.firstOrNull()?.let { phone ->
-                        Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Phone, null, Modifier.size(16.dp), tint = Brand.cyan)
-                            Text(phone, Modifier.padding(start = 6.dp), color = Color.White.copy(alpha = 0.86f), fontSize = if (compact) 12.sp else 15.sp, maxLines = 1)
+                    previewPhones.forEachIndexed { idx, phone ->
+                        Row(
+                            Modifier.padding(top = if (idx == 0) 4.dp else 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.Phone, null, Modifier.size(if (compact) 14.dp else 16.dp), tint = Brand.cyan)
+                            Text(
+                                phone,
+                                Modifier.padding(start = 6.dp),
+                                color = Color.White.copy(alpha = if (idx == 0) 0.86f else 0.74f),
+                                fontSize = if (compact) 12.sp else 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

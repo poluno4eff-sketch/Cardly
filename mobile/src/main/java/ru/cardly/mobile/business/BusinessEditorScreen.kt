@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +35,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
@@ -141,6 +144,7 @@ fun BusinessEditorScreen(
     sourceLoading: Boolean = false,
 ) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val latestSource by rememberUpdatedState(resolvedSource)
     val restoredFlag = remember { booleanArrayOf(false) }
@@ -235,7 +239,7 @@ fun BusinessEditorScreen(
             val result = runCatching { BusinessCardOcr.recognize(context, paths) }.getOrNull()
             recognizing = false
             if (result == null || (result.contact.isEmpty && result.rawText.isBlank())) {
-                Toast.makeText(context, context.getString(R.string.contact_ocr_failed), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.contact_ocr_failed), Toast.LENGTH_LONG).show()
             } else {
                 draft = draft.applying(result.contact, result.rawText)
             }
@@ -448,19 +452,67 @@ fun BusinessEditorScreen(
     )
 }
 
+internal fun <T> List<T>.moveItem(from: Int, to: Int): List<T> {
+    if (from == to || from !in indices || to !in indices) return this
+    return toMutableList().apply { add(to, removeAt(from)) }
+}
+
 @Composable
 private fun ListFields(label: String, icon: ImageVector, values: List<String>, keyboard: KeyboardType, onChange: (List<String>) -> Unit) {
     val items = values.ifEmpty { listOf("") }
+    val showReorder = items.size > 1
     items.forEachIndexed { index, value ->
-        CardlyField(
-            value, { text -> onChange(items.toMutableList().also { it[index] = text }) }, label,
-            leadingIcon = icon, keyboardType = keyboard, capitalization = KeyboardCapitalization.None,
-            trailing = if (items.size > 1 || value.isNotBlank()) ({
-                IconButton(onClick = { onChange(items.toMutableList().also { it.removeAt(index) }) }) {
-                    Icon(Icons.Filled.Close, stringResource(R.string.common_remove))
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            CardlyField(
+                value, { text -> onChange(items.toMutableList().also { it[index] = text }) }, label,
+                modifier = Modifier.weight(1f),
+                leadingIcon = icon, keyboardType = keyboard, capitalization = KeyboardCapitalization.None,
+                trailing = if (items.size > 1 || value.isNotBlank()) ({
+                    IconButton(onClick = { onChange(items.toMutableList().also { it.removeAt(index) }) }) {
+                        Icon(Icons.Filled.Close, stringResource(R.string.common_remove))
+                    }
+                }) else null,
+            )
+            if (showReorder) {
+                Column(
+                    Modifier.padding(top = 6.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val canMoveUp = index > 0
+                    val canMoveDown = index < items.lastIndex
+                    Box(
+                        Modifier.width(36.dp).height(28.dp)
+                            .clickable(enabled = canMoveUp) { onChange(items.moveItem(index, index - 1)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowUp,
+                            stringResource(R.string.home_move_up),
+                            Modifier.size(20.dp),
+                            tint = if (canMoveUp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                        )
+                    }
+                    Box(
+                        Modifier.width(36.dp).height(28.dp)
+                            .clickable(enabled = canMoveDown) { onChange(items.moveItem(index, index + 1)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.KeyboardArrowDown,
+                            stringResource(R.string.home_move_down),
+                            Modifier.size(20.dp),
+                            tint = if (canMoveDown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f),
+                        )
+                    }
                 }
-            }) else null,
-        )
+            }
+        }
     }
     if (items.last().isNotBlank()) Row(
         Modifier.clip(RoundedCornerShape(12.dp)).clickable { onChange(items + "") }.padding(horizontal = 8.dp, vertical = 6.dp),
